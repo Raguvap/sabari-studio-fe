@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Activity, ArrowDown, ArrowDownUp, ArrowRight, Banknote, CalendarDays, Check,
-  ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, CreditCard,
-  LayoutDashboard, LogOut, Menu, Pencil, Plus, Search, ShieldCheck, Trash2, TrendingUp,
+  Activity, ArrowDown, ArrowDownUp, ArrowRight, Banknote, CalendarDays, Check, CircleCheck,
+  ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, Clock3, CreditCard,
+  Image, LayoutDashboard, LogOut, Menu, Pencil, Plus, Search, ShieldCheck, Trash2, TrendingUp,
   Users, WalletCards, X,
 } from 'lucide-react';
 import api, { getError } from './api.js';
+import FrameDetailsPage from './FrameDetailsPage.jsx';
 
 const PAYMENT_MODES = ['Cash', 'GPay', 'PhonePe', 'Paytm', 'Bank Transfer', 'Card', 'Other'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -53,6 +54,7 @@ function App() {
         <Route path="/payments" element={<PaymentsWorkspace defaultTab="payments" />} />
         <Route path="/analytics" element={<PaymentsWorkspace defaultTab="analytics" />} />
         <Route path="/customers" element={<CustomersPage />} />
+        <Route path="/frames" element={<FrameDetailsPage />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
     </Routes>
@@ -104,7 +106,7 @@ function DashboardLayout({ admin, onLogout }) {
   const [mobileMenu, setMobileMenu] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const pageTitles = { '/dashboard': ['Dashboard', 'Your studio’s payment overview'], '/payments': ['Payments', 'Review and manage payment history'], '/analytics': ['Analytics', 'Understand your collections over time'], '/customers': ['Customers', 'A summary of customer payments'] };
+  const pageTitles = { '/dashboard': ['Dashboard', 'Your studio’s payment overview'], '/payments': ['Payments', 'Review and manage payment history'], '/analytics': ['Analytics', 'Understand your collections over time'], '/customers': ['Customers', 'A summary of customer payments'], '/frames': ['Frame Details', 'Manage frame sizes and configured prices'] };
   const [title, subtitle] = pageTitles[location.pathname] || pageTitles['/dashboard'];
   async function logout() {
     try {
@@ -126,6 +128,7 @@ function DashboardLayout({ admin, onLogout }) {
           <NavLink to="/payments" onClick={() => setMobileMenu(false)}><WalletCards size={18} /><span>Payments</span></NavLink>
           <NavLink to="/analytics" onClick={() => setMobileMenu(false)}><TrendingUp size={18} /><span>Analytics</span></NavLink>
           <NavLink to="/customers" onClick={() => setMobileMenu(false)}><Users size={18} /><span>Customers</span></NavLink>
+          <NavLink to="/frames" onClick={() => setMobileMenu(false)}><Image size={18} /><span>Frame Details</span></NavLink>
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-help"><ShieldCheck size={17} /><span><b>Private workspace</b><small>Your payment records are secure</small></span></div>
@@ -224,7 +227,7 @@ function PaymentsWorkspace({ defaultTab }) {
     <>
       <Notice notice={notice} onClose={() => setNotice(null)} />
       {(showSummary || isAnalytics) && <FilterBar filters={filters} customers={customers} onChange={updateFilter} onReset={resetFilters} />}
-      {showSummary && <SummaryCards summary={summary} loading={initialLoading} />}
+      {showSummary && <SummaryCards summary={summary} loading={loading} />}
       {(showSummary || isAnalytics) && <AnalyticsGrid modes={modes} monthly={monthly} year={analyticsYear} onYearChange={setAnalyticsYear} loading={initialLoading} />}
       {isAnalytics && <section className="card analytics-note"><Activity size={17} /><span>Charts are built from real payment records. Monthly totals use the payment received date in India Standard Time.</span></section>}
       {defaultTab === 'payments' && <div className="payments-page-heading"><div><span className="eyebrow">RECORDS</span><h2>Payment history</h2><p>Search, filter, edit, or add a received payment.</p></div><button className="button button-primary" onClick={() => setModalPayment(null)}><Plus size={17} /> Add payment</button></div>}
@@ -265,8 +268,11 @@ function FilterBar({ filters, customers, onChange, onReset }) {
 
 function SummaryCards({ summary, loading }) {
   const cards = [
-    { title: 'Total revenue', amount: summary?.totalRevenue, caption: 'All recorded payments', icon: CircleDollarSign, tone: 'blue' },
-    { title: 'Selected period', amount: summary?.monthRevenue, caption: 'Based on active filters', icon: TrendingUp, tone: 'green' },
+    { title: 'Total frame amount', amount: summary?.totalFrameAmount, caption: 'Based on active filters', icon: CircleDollarSign, tone: 'blue' },
+    { title: 'Total received amount', amount: summary?.totalReceivedAmount, caption: 'Based on active filters', icon: CreditCard, tone: 'teal' },
+    { title: 'Total balance amount', amount: summary?.totalBalanceAmount, caption: 'Outstanding in matching records', icon: WalletCards, tone: 'red' },
+    { title: 'Paid Transactions', amount: summary?.paidTransactionCount, caption: 'Matching your filters', icon: CircleCheck, tone: 'paid', number: true },
+    { title: 'Pending Transactions', amount: summary?.pendingTransactionCount, caption: 'Matching your filters', icon: Clock3, tone: 'pending', number: true },
     { title: "Today's collection", amount: summary?.todayRevenue, caption: 'Received today · IST', icon: Banknote, tone: 'amber' },
     { title: 'Transactions', amount: summary?.transactionCount, caption: 'Matching your filters', icon: WalletCards, tone: 'violet', number: true },
     { title: 'Customers', amount: summary?.customerCount, caption: 'Unique in filtered records', icon: Users, tone: 'rose', number: true },
@@ -321,11 +327,11 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
       </div>
       <div className="table-scroll">
         <table className="payments-table payments-table-records">
-          <thead><tr><th>S.No</th><th>Payment date</th><th>Customer</th><th>Amount</th><th>Payment mode</th><th>Notes</th><th>Actions</th></tr></thead>
+          <thead><tr><th>S.No</th><th>Payment date</th><th>Customer</th><th>Frame size</th><th>Frame amount</th><th>Amount received</th><th>Balance</th><th>Status</th><th>Payment mode</th><th>Notes</th><th>Actions</th></tr></thead>
           <tbody>
-            {loading ? <tr className="table-state-row"><td className="table-state-cell" colSpan="7"><div className="table-loading"><span className="spinner" /> Loading payment records…</div></td></tr>
-              : payments.length === 0 ? <tr className="table-state-row"><td className="table-state-cell" colSpan="7"><div className="empty-table"><span className="empty-icon"><WalletCards size={22} /></span><b>No payment records found</b><span>Try adjusting your filters or add a payment to get started.</span><button className="button button-primary" onClick={addPayment}><Plus size={16} /> Add payment</button></div></td></tr>
-                : payments.map((payment, index) => <tr key={payment._id}><td className="serial-cell" data-label="S.No">{start + index}</td><td data-label="Payment date"><span className="date-cell"><CalendarDays size={14} />{formatDate(payment.paymentDate)}</span></td><td data-label="Customer"><span className="customer-cell"><span className="customer-avatar">{payment.customerName.slice(0, 1).toUpperCase()}</span><b>{payment.customerName}</b></span></td><td className="amount-cell" data-label="Amount">{formatCurrency(payment.amount)}</td><td data-label="Payment mode"><span className={`mode-badge mode-${payment.paymentMode.toLowerCase().replace(/[^a-z]/g, '')}`}>{payment.paymentMode}</span></td><td className="notes-cell" data-label="Notes" title={payment.notes}>{payment.notes || '—'}</td><td data-label="Actions"><div className="row-actions"><button title="Edit payment" aria-label={`Edit payment by ${payment.customerName}`} onClick={() => onEdit(payment)}><Pencil size={15} /></button><button className="delete-action" title="Delete payment" aria-label={`Delete payment by ${payment.customerName}`} onClick={() => onDelete(payment)}><Trash2 size={15} /></button></div></td></tr>)}
+          {loading ? <tr className="table-state-row"><td className="table-state-cell" colSpan="11"><div className="table-loading"><span className="spinner" /> Loading payment records…</div></td></tr>
+            : payments.length === 0 ? <tr className="table-state-row"><td className="table-state-cell" colSpan="11"><div className="empty-table"><span className="empty-icon"><WalletCards size={22} /></span><b>No payment records found</b><span>Try adjusting your filters or add a payment to get started.</span><button className="button button-primary" onClick={addPayment}><Plus size={16} /> Add payment</button></div></td></tr>
+              : payments.map((payment, index) => <tr key={payment._id}><td className="serial-cell" data-label="S.No">{start + index}</td><td data-label="Payment date"><span className="date-cell"><CalendarDays size={14} />{formatDate(payment.paymentDate)}</span></td><td data-label="Customer"><span className="customer-cell"><span className="customer-avatar">{payment.customerName.slice(0, 1).toUpperCase()}</span><b>{payment.customerName}</b></span></td><td data-label="Frame size">{payment.frameSize || '—'}</td><td className="amount-cell" data-label="Frame amount">{payment.frameAmount == null ? '—' : formatCurrency(payment.frameAmount)}</td><td className="amount-cell" data-label="Amount received">{formatCurrency(payment.amountReceived ?? payment.amount)}</td><td className="amount-cell" data-label="Balance">{payment.balanceAmount == null ? '—' : formatCurrency(payment.balanceAmount)}</td><td data-label="Status">{payment.paymentStatus ? <span className={`payment-status payment-${payment.paymentStatus.toLowerCase()}`}>{payment.paymentStatus}</span> : '—'}</td><td data-label="Payment mode"><span className={`mode-badge mode-${payment.paymentMode.toLowerCase().replace(/[^a-z]/g, '')}`}>{payment.paymentMode}</span></td><td className="notes-cell" data-label="Notes" title={payment.notes}>{payment.notes || '—'}</td><td data-label="Actions"><div className="row-actions"><button title="Edit payment" aria-label={`Edit payment by ${payment.customerName}`} onClick={() => onEdit(payment)}><Pencil size={15} /></button><button className="delete-action" title="Delete payment" aria-label={`Delete payment by ${payment.customerName}`} onClick={() => onDelete(payment)}><Trash2 size={15} /></button></div></td></tr>)}
           </tbody>
         </table>
       </div>
@@ -336,23 +342,112 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
 
 function PaymentModal({ payment, onClose, onSaved, onError }) {
   const isEdit = Boolean(payment);
+  const frameFlow = !isEdit || Boolean(payment.frameId);
   const [idempotencyKey] = useState(() => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const [form, setForm] = useState({
     paymentDate: payment ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(payment.paymentDate)) : TODAY,
     customerName: payment?.customerName || '',
     amount: payment?.amount ?? '',
+    frameId: payment?.frameId?.toString() || '',
+    amountReceived: payment?.amountReceived ?? payment?.amount ?? '',
     paymentMode: payment?.paymentMode || 'Cash',
     notes: payment?.notes || '',
   });
+  const [frames, setFrames] = useState([]);
+  const [framesLoading, setFramesLoading] = useState(frameFlow);
+  const [framesError, setFramesError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [calculationError, setCalculationError] = useState('');
+
+  useEffect(() => {
+    if (!frameFlow) return undefined;
+    let active = true;
+    setFramesLoading(true);
+    setFramesError('');
+    api.get('/frames').then(({ data }) => {
+      if (active) setFrames(data.frames || []);
+    }).catch((requestError) => {
+      if (!active) return;
+      const message = getError(requestError);
+      setFramesError(message);
+      onError(message);
+    }).finally(() => {
+      if (active) setFramesLoading(false);
+    });
+    return () => { active = false; };
+  }, [frameFlow]);
+
+  const selectedFrame = frames.find((frame) => frame._id === form.frameId);
+  const frameAmount = selectedFrame?.frameAmount ?? payment?.frameAmount ?? '';
+  const hasFrameAmount = frameAmount !== '' && Number.isFinite(Number(frameAmount));
+  const receivedAmount = form.amountReceived === '' ? 0 : Number(form.amountReceived);
+  const balanceAmount = hasFrameAmount && Number.isFinite(receivedAmount)
+    ? Math.max(0, Math.round((Number(frameAmount) - receivedAmount + Number.EPSILON) * 100) / 100)
+    : '';
+  const paymentStatus = hasFrameAmount ? (balanceAmount === 0 ? 'Paid' : 'Pending') : '';
+
   function update(key, value) { setForm((current) => ({ ...current, [key]: value })); }
+
+  function selectFrame(frameId) {
+    update('frameId', frameId);
+    const nextFrame = frames.find((frame) => frame._id === frameId);
+    if (form.amountReceived !== '' && nextFrame && Number(form.amountReceived) > nextFrame.frameAmount) {
+      setCalculationError('Amount received cannot exceed the selected frame amount.');
+    } else {
+      setCalculationError('');
+    }
+  }
+
+  function updateReceivedAmount(value) {
+    if (value === '') {
+      update('amountReceived', '');
+      setCalculationError('');
+      return;
+    }
+    const amount = Number(value);
+    if (amount < 0) {
+      setCalculationError('Amount received cannot be negative.');
+      return;
+    }
+    if (hasFrameAmount && amount > Number(frameAmount)) {
+      setCalculationError('Amount received cannot exceed the frame amount.');
+      return;
+    }
+    update('amountReceived', value);
+    setCalculationError('');
+  }
+
   async function submit(event) {
     event.preventDefault();
     setError('');
+    if (frameFlow && !form.frameId) {
+      setError('Select a frame size before saving this payment.');
+      return;
+    }
+    if (frameFlow && (form.amountReceived === '' || !Number.isFinite(Number(form.amountReceived)))) {
+      setError('Enter a valid amount received.');
+      return;
+    }
+    if (calculationError) {
+      setError(calculationError);
+      return;
+    }
     setBusy(true);
     try {
-      const payload = { ...form, customerName: form.customerName.trim(), amount: Number(form.amount), notes: form.notes.trim() };
+      const payload = {
+        ...form,
+        customerName: form.customerName.trim(),
+        notes: form.notes.trim(),
+      };
+      if (frameFlow) {
+        payload.amountReceived = Number(form.amountReceived);
+        delete payload.amount;
+      } else {
+        payload.amount = Number(form.amount);
+        delete payload.frameId;
+        delete payload.amountReceived;
+      }
       if (isEdit) await api.put(`/payments/${payment._id}`, payload);
       else await api.post('/payments', payload, { headers: { 'Idempotency-Key': idempotencyKey } });
       onSaved(isEdit ? 'Payment updated successfully.' : 'Payment added successfully.');
@@ -364,7 +459,45 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
       setBusy(false);
     }
   }
-  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}><section className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title"><div className="modal-heading"><div><span className="eyebrow">{isEdit ? 'UPDATE RECORD' : 'NEW RECORD'}</span><h2 id="payment-modal-title">{isEdit ? 'Edit payment' : 'Add payment'}</h2><p>Enter the details for a payment received by your studio.</p></div><button className="modal-close" onClick={onClose} disabled={busy} aria-label="Close"><X size={20} /></button></div>{error && <div className="alert alert-error">{error}</div>}<form className="payment-form" onSubmit={submit}><label>Payment received date<span className="required-mark">*</span><input type="date" required max={TODAY} value={form.paymentDate} onChange={(event) => update('paymentDate', event.target.value)} /></label><label>Customer name<span className="required-mark">*</span><input type="text" required minLength="2" maxLength="120" value={form.customerName} onChange={(event) => update('customerName', event.target.value)} placeholder="Enter customer name" /></label><div className="form-row"><label>Payment amount<span className="required-mark">*</span><div className="amount-input"><span>₹</span><input type="number" required min="0.01" max="999999999" step="0.01" value={form.amount} onChange={(event) => update('amount', event.target.value)} placeholder="0.00" /></div></label><label>Payment mode<span className="required-mark">*</span><select value={form.paymentMode} onChange={(event) => update('paymentMode', event.target.value)}>{PAYMENT_MODES.map((mode) => <option key={mode}>{mode}</option>)}</select></label></div><label>Notes <span className="optional-label">Optional</span><textarea rows="3" maxLength="1000" value={form.notes} onChange={(event) => update('notes', event.target.value)} placeholder="Add a note about this payment" /></label><div className="modal-footer"><button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Saving…' : isEdit ? 'Save changes' : 'Save payment'} {!busy && <ArrowRight size={16} />}</button></div></form></section></div>;
+  const activeFrames = frames.filter((frame) => frame.status === 'Active');
+  const frameOptions = activeFrames.some((frame) => frame._id === form.frameId) || !selectedFrame
+    ? activeFrames
+    : [...activeFrames, selectedFrame];
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+      <section className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title">
+        <div className="modal-heading"><div><span className="eyebrow">{isEdit ? 'UPDATE RECORD' : 'NEW RECORD'}</span><h2 id="payment-modal-title">{isEdit ? 'Edit payment' : 'Add payment'}</h2><p>Enter the details for a payment received by your studio.</p></div><button className="modal-close" onClick={onClose} disabled={busy} aria-label="Close"><X size={20} /></button></div>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {framesError && frameFlow && <div className="alert alert-error" role="alert">{framesError}</div>}
+        <form className="payment-form" onSubmit={submit}>
+          <label><span className="form-label-title">Payment received date<span className="required-mark">*</span></span><input type="date" required max={TODAY} value={form.paymentDate} onChange={(event) => update('paymentDate', event.target.value)} /></label>
+          <label><span className="form-label-title">Customer name<span className="required-mark">*</span></span><input type="text" required minLength="2" maxLength="120" value={form.customerName} onChange={(event) => update('customerName', event.target.value)} placeholder="Enter customer name" /></label>
+          {frameFlow ? <>
+            <label><span className="form-label-title">Frame size<span className="required-mark">*</span></span>
+              <select required disabled={framesLoading} value={form.frameId} onChange={(event) => selectFrame(event.target.value)}>
+                <option value="">{framesLoading ? 'Loading frame sizes…' : activeFrames.length ? 'Select frame size' : 'No active frame sizes'}</option>
+                {frameOptions.map((frame) => <option key={frame._id} value={frame._id}>{frame.frameSize} — {formatCurrency(frame.frameAmount)}{frame.status !== 'Active' ? ' (inactive, existing payment)' : ''}</option>)}
+              </select>
+            </label>
+            {activeFrames.length === 0 && !framesLoading && !framesError && <p className="frame-form-help">Add an active frame size in <Link to="/frames" className="text-link">Frame Details</Link> before recording this payment.</p>}
+            <div className="form-row">
+              <label>Frame amount<input type="number" value={frameAmount} readOnly placeholder="Select a frame size" /></label>
+              <label><span className="form-label-title">Amount received<span className="required-mark">*</span></span><input type="number" required min="0" max={hasFrameAmount ? frameAmount : undefined} step="0.01" value={form.amountReceived} onChange={(event) => updateReceivedAmount(event.target.value)} disabled={!form.frameId} placeholder="0.00" aria-invalid={Boolean(calculationError)} /></label>
+            </div>
+            {calculationError && <p className="field-error" role="alert">{calculationError}</p>}
+            <div className="payment-breakdown">
+              <label>Balance amount<input type="number" value={balanceAmount} readOnly placeholder="—" /></label>
+              <div><span>Payment status</span><span className={`payment-status payment-${paymentStatus.toLowerCase()}`}>{paymentStatus || 'Select a frame'}</span></div>
+            </div>
+          </> : <label><span className="form-label-title">Payment amount<span className="required-mark">*</span></span><div className="amount-input"><span>₹</span><input type="number" required min="0.01" max="999999999" step="0.01" value={form.amount} onChange={(event) => update('amount', event.target.value)} placeholder="0.00" /></div></label>}
+          <label><span className="form-label-title">Payment mode<span className="required-mark">*</span></span><select value={form.paymentMode} onChange={(event) => update('paymentMode', event.target.value)}>{PAYMENT_MODES.map((mode) => <option key={mode}>{mode}</option>)}</select></label>
+          <label>Notes <span className="optional-label">Optional</span><textarea rows="3" maxLength="1000" value={form.notes} onChange={(event) => update('notes', event.target.value)} placeholder="Add a note about this payment" /></label>
+          <div className="modal-footer"><button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={busy || (frameFlow && (framesLoading || !form.frameId || form.amountReceived === ''))}>{busy ? 'Saving…' : isEdit ? 'Save changes' : 'Save payment'} {!busy && <ArrowRight size={16} />}</button></div>
+        </form>
+      </section>
+    </div>
+  );
 }
 
 function CustomersPage() {

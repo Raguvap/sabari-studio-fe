@@ -82,18 +82,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .filter-hint { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; color: #475569; font-size: 10px; font-weight: 500; }
 .filter-hint svg { color: #d0103a; }
 
-.summary-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 15px; margin-top: 17px; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 15px; margin-top: 17px; }
 .summary-card { position: relative; min-width: 0; min-height: 170px; overflow: hidden; padding: 19px 18px 17px; border-radius: 17px; box-shadow: 0 8px 22px rgba(35, 29, 48, .065), inset 0 1px 0 rgba(255,255,255,.9); transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
 .summary-card::before { position: absolute; z-index: 2; top: 0; right: 0; left: 0; height: 4px; border-radius: 17px 17px 0 0; background: var(--summary-accent); content: ""; }
 .summary-card::after { position: absolute; z-index: 0; top: -65px; right: -42px; width: 150px; height: 150px; border-radius: 50%; background: radial-gradient(circle, var(--summary-glow) 0, transparent 70%); content: ""; pointer-events: none; }
 .summary-card > * { position: relative; z-index: 1; }
 .summary-card:hover { transform: translateY(-4px); box-shadow: 0 15px 32px rgba(35, 29, 48, .12), inset 0 1px 0 rgba(255,255,255,.95); }
 .summary-icon { width: 40px; height: 40px; display: grid; place-items: center; margin-bottom: 15px; border-radius: 13px; box-shadow: 0 5px 12px rgba(35, 29, 48, .08); }
-.summary-icon.blue { color: #1e40af; background: linear-gradient(145deg, #eff6ff, #dbeafe); }
+.summary-icon.blue { color: #3730a3; background: linear-gradient(145deg, #eef2ff, #e0e7ff); }
 .summary-icon.green { color: #15803d; background: #eaf8ef; }
-.summary-icon.amber { color: #b45309; background: #fff7e8; }
-.summary-icon.violet { color: #7c3aed; background: #f4efff; }
-.summary-icon.rose { color: #e11d48; background: #fff0f3; }
+.summary-icon.amber { color: #c2410c; background: #ffedd5; }
+.summary-icon.teal { color: #0f766e; background: #ccfbf1; }
+.summary-icon.red { color: #b91c1c; background: #fee2e2; }
+.summary-icon.paid { color: #166534; background: #dcfce7; }
+.summary-icon.pending { color: #92400e; background: #fef3c7; }
+.summary-icon.violet { color: #6d28d9; background: #ede9fe; }
+.summary-icon.rose { color: #a21caf; background: #fae8ff; }
 .summary-card-top { display: flex; justify-content: space-between; gap: 4px; color: #334155; font-size: 11px; font-weight: 700; }
 .summary-arrow { color: #8ca0ba; }
 .summary-card strong { display: block; min-height: 31px; margin-top: 9px; color: #000; font: 800 clamp(16px, 1.65vw, 22px)/1.3 Manrope, sans-serif; letter-spacing: -.04em; overflow-wrap: anywhere; }
@@ -155,6 +159,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .sort-box select { max-width: 148px; border: 0; outline: 0; color: #475569; background: transparent; font-size: 9px; }
 .table-scroll { width: 100%; overflow-x: auto; }
 .payments-table { width: 100%; min-width: 790px; border-collapse: collapse; text-align: left; }
+.payments-table-records { min-width: 1180px; }
+.frame-table { min-width: 650px; }
 .payments-table thead { background: #d0103a; }
 .payments-table th { padding: 11px 12px; border-top: 1px solid #eef1f6; border-bottom: 1px solid #e8edf4; color: #65738a; font-size: 8px; font-weight: 800; text-transform: uppercase; letter-spacing: .055em; white-space: nowrap; }
 .payments-table td { padding: 11px 12px; border-bottom: 1px solid #eef1f6; color: #4b5a71; font-size: 10px; vertical-align: middle; }
@@ -175,6 +181,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .mode-paytm { color: #0369a1; background: #eaf7fd; }
 .mode-banktransfer { color: #a16207; background: #fff7e8; }
 .mode-card { color: #be123c; background: #fff0f3; }
+.frame-status, .payment-status { display: inline-flex; min-height: 23px; align-items: center; padding: 0 9px; border-radius: 20px; font-size: 9px; font-weight: 800; white-space: nowrap; }
+.frame-active { color: #166534; background: #dcfce7; }
+.frame-inactive { color: #475569; background: #e2e8f0; }
+.payment-paid { color: #fff; background: #166534; }
+.payment-pending { color: #fff; background: #a16207; }
 .notes-cell { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .payments-table td.notes-cell { color: #1e293b; font-weight: 500; }
 .row-actions { display: flex; gap: 4px; }
@@ -210,10 +221,19 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .modal-close { width: 32px; height: 32px; display: grid; place-items: center; flex: 0 0 auto; border: 1px solid #e4e9f1; border-radius: 8px; color: #64748b; background: #fff; }
 .payment-form { display: grid; gap: 14px; padding-top: 17px; }
 .payment-form > label, .payment-form .form-row > label { gap: 7px; color: #334155; font-size: 10px; }
+.form-label-title { display: inline-flex; align-items: baseline; gap: 3px; color: #8f0b29; font-weight: 800; }
 .payment-form input, .payment-form select { min-height: 41px; font-size: 11px; }
 .payment-form textarea { min-height: 83px; padding: 10px; resize: vertical; font-size: 11px; }
 .payment-form input::placeholder, .payment-form textarea::placeholder, .login-card input::placeholder { color: #8591a3; opacity: 1; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.payment-breakdown { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 12px; padding: 12px; border: 1px solid #f1cbd4; border-radius: 9px; background: linear-gradient(120deg, #fff5f7, #fff); }
+.payment-breakdown label, .payment-breakdown > div { display: grid; align-content: end; gap: 7px; color: #334155; font-size: 10px; font-weight: 700; }
+.payment-breakdown input { min-height: 38px; padding: 0 9px; border: 1px solid #e8dfe3; border-radius: 7px; color: #1e293b; background: #fff; font-size: 11px; font-weight: 700; }
+.payment-breakdown > div { min-height: 62px; justify-items: start; }
+.frame-form-help { margin: -7px 0 0; color: #52627b; font-size: 10px; }
+.field-error { margin: -7px 0 0; color: #b91c1c; font-size: 10px; font-weight: 700; }
+.frame-table-card { overflow: hidden; }
+.frame-page-heading { margin-bottom: 16px; }
 .required-mark { padding-left: 3px; color: #dc2626; }
 .optional-label { color: #758198; font-size: 9px; font-weight: 500; }
 .amount-input { min-height: 41px; display: flex; align-items: center; border: 1px solid #dce3ee; border-radius: 7px; }
@@ -255,7 +275,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .main-area { margin-left: 228px; }
   .filter-grid { grid-template-columns: repeat(3, minmax(125px, 1fr)); }
   .table-filters .filter-grid { grid-template-columns: repeat(3, minmax(115px, 1fr)); }
-  .summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 900px) {
@@ -290,7 +309,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .filter-grid input, .filter-grid select { min-height: 37px; padding: 0 7px; font-size: 9px; }
   .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 12px; }
   .summary-card { padding: 12px; }
-  .summary-card:last-child { grid-column: span 2; }
   .summary-icon { width: 31px; height: 31px; margin-bottom: 9px; }
   .summary-card strong { font-size: clamp(16px, 5vw, 21px); }
   .summary-card > small { font-size: 9px; }
@@ -339,6 +357,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .payments-table-records tbody td:nth-child(3),
   .payments-table-records tbody td:nth-child(6),
   .payments-table-records tbody td:nth-child(7),
+  .payments-table-records tbody td:nth-child(10),
   .customer-data-table tbody td:first-child { grid-column: span 2; }
   .payments-table tbody td.notes-cell { max-width: none; overflow-wrap: anywhere; }
   .payments-table tbody .table-state-cell { padding: 0; }
@@ -463,12 +482,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background-color: #d0103a;
 }
 
+.main-area .modal-heading h2 {
+  color: #8f0b29;
+}
+
 .main-area .summary-blue {
-  --summary-accent: #2563eb;
-  --summary-glow: rgba(37, 99, 235, .16);
-  color: #1e40af;
-  border-color: #dbeafe;
-  background: linear-gradient(145deg, #fff 0%, #eff6ff 54%, #e0ecff 100%);
+  --summary-accent: #4f46e5;
+  --summary-glow: rgba(79, 70, 229, .15);
+  color: #3730a3;
+  border-color: #c7d2fe;
+  background: linear-gradient(145deg, #fff 0%, #eef2ff 54%, #e0e7ff 100%);
 }
 .main-area .summary-green {
   --summary-accent: #16a34a;
@@ -478,38 +501,78 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background: linear-gradient(145deg, #fff 0%, #ecfdf3 54%, #dcfce7 100%);
 }
 .main-area .summary-amber {
-  --summary-accent: #d97706;
-  --summary-glow: rgba(217, 119, 6, .14);
-  color: #92400e;
-  border-color: #fde7c0;
-  background: linear-gradient(145deg, #fff 0%, #fff7e6 54%, #ffedc2 100%);
+  --summary-accent: #c2410c;
+  --summary-glow: rgba(194, 65, 12, .14);
+  color: #9a3412;
+  border-color: #fed7aa;
+  background: linear-gradient(145deg, #fff 0%, #fff7ed 54%, #ffedd5 100%);
+}
+.main-area .summary-teal {
+  --summary-accent: #0f766e;
+  --summary-glow: rgba(15, 118, 110, .14);
+  color: #115e59;
+  border-color: #99f6e4;
+  background: linear-gradient(145deg, #fff 0%, #f0fdfa 54%, #ccfbf1 100%);
+}
+.main-area .summary-red {
+  --summary-accent: #b91c1c;
+  --summary-glow: rgba(185, 28, 28, .14);
+  color: #991b1b;
+  border-color: #fecaca;
+  background: linear-gradient(145deg, #fff 0%, #fff1f2 54%, #ffe4e6 100%);
+}
+.main-area .summary-paid {
+  --summary-accent: #16a34a;
+  --summary-glow: rgba(22, 163, 74, .14);
+  color: #166534;
+  border-color: #bbf7d0;
+  background: linear-gradient(145deg, #fff 0%, #ecfdf3 54%, #dcfce7 100%);
+}
+.main-area .summary-pending {
+  --summary-accent: #b45309;
+  --summary-glow: rgba(180, 83, 9, .14);
+  color: #78350f;
+  border-color: #fde68a;
+  background: linear-gradient(145deg, #fff 0%, #fefce8 54%, #fef3c7 100%);
 }
 .main-area .summary-violet {
-  --summary-accent: #7c3aed;
-  --summary-glow: rgba(124, 58, 237, .14);
-  color: #5b21b6;
-  border-color: #e9d5ff;
-  background: linear-gradient(145deg, #fff 0%, #f4efff 54%, #ede4ff 100%);
+  --summary-accent: #6d28d9;
+  --summary-glow: rgba(109, 40, 217, .14);
+  color: #4c1d95;
+  border-color: #ddd6fe;
+  background: linear-gradient(145deg, #fff 0%, #f5f3ff 54%, #ede9fe 100%);
 }
 .main-area .summary-rose {
-  --summary-accent: #f43f5e;
-  --summary-glow: rgba(244, 63, 94, .14);
-  color: #9f1239;
-  border-color: #ffe4e6;
-  background: linear-gradient(145deg, #fff 0%, #fff0f3 54%, #ffe4e8 100%);
+  --summary-accent: #c026d3;
+  --summary-glow: rgba(192, 38, 211, .14);
+  color: #86198f;
+  border-color: #f5d0fe;
+  background: linear-gradient(145deg, #fff 0%, #fdf4ff 54%, #fae8ff 100%);
 }
 .main-area .summary-blue .summary-card-top,
 .main-area .summary-blue > small,
-.main-area .summary-blue strong { color: #1e40af; }
+.main-area .summary-blue strong { color: #3730a3; }
 .main-area .summary-green .summary-card-top,
 .main-area .summary-green > small,
 .main-area .summary-green strong { color: #166534; }
 .main-area .summary-amber .summary-card-top,
 .main-area .summary-amber > small,
-.main-area .summary-amber strong { color: #92400e; }
+.main-area .summary-amber strong { color: #9a3412; }
+.main-area .summary-teal .summary-card-top,
+.main-area .summary-teal > small,
+.main-area .summary-teal strong { color: #115e59; }
+.main-area .summary-red .summary-card-top,
+.main-area .summary-red > small,
+.main-area .summary-red strong { color: #991b1b; }
+.main-area .summary-paid .summary-card-top,
+.main-area .summary-paid > small,
+.main-area .summary-paid strong { color: #166534; }
+.main-area .summary-pending .summary-card-top,
+.main-area .summary-pending > small,
+.main-area .summary-pending strong { color: #78350f; }
 .main-area .summary-violet .summary-card-top,
 .main-area .summary-violet > small,
 .main-area .summary-violet strong { color: #5b21b6; }
 .main-area .summary-rose .summary-card-top,
 .main-area .summary-rose > small,
-.main-area .summary-rose strong { color: #9f1239; }
+.main-area .summary-rose strong { color: #86198f; }
