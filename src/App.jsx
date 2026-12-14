@@ -172,6 +172,7 @@ function PaymentsWorkspace({ defaultTab }) {
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0, limit: 10 });
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState('date_desc');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modalPayment, setModalPayment] = useState(undefined);
@@ -183,7 +184,14 @@ function PaymentsWorkspace({ defaultTab }) {
   const isAnalytics = defaultTab === 'analytics';
   const showSummary = defaultTab === 'overview';
   const effectiveFilters = useMemo(() => ({ ...filters, month: filters.month === 'all' ? '' : filters.month }), [filters]);
-  const queryFilters = useMemo(() => ({ ...effectiveFilters, search: searchText, sort, page, limit: 10 }), [effectiveFilters, searchText, sort, page]);
+  const queryFilters = useMemo(() => ({
+    ...effectiveFilters,
+    search: searchText,
+    paymentStatus: paymentStatusFilter,
+    sort,
+    page,
+    limit: 10,
+  }), [effectiveFilters, searchText, paymentStatusFilter, sort, page]);
   const filtersKey = useMemo(() => queryString(queryFilters), [queryFilters]);
 
   useEffect(() => {
@@ -212,11 +220,12 @@ function PaymentsWorkspace({ defaultTab }) {
     return () => { active = false; };
   }, [filtersKey, analyticsYear, showSummary, isAnalytics, refreshVersion]);
 
-  useEffect(() => { setPage(1); }, [filters, searchText, sort]);
+  useEffect(() => { setPage(1); }, [filters, searchText, sort, paymentStatusFilter]);
   function updateFilter(key, value) { setFilters((current) => ({ ...current, [key]: value })); }
   function resetFilters() {
     setFilters({ ...emptyFilters });
     setSearchText('');
+    setPaymentStatusFilter('');
     setSort('date_desc');
   }
   function refreshWorkspace() {
@@ -237,6 +246,8 @@ function PaymentsWorkspace({ defaultTab }) {
       <PaymentTable
         payments={paymentRows} pagination={pagination} loading={loading} search={searchText} onSearch={setSearchText}
         sort={sort} onSort={setSort} page={page} onPage={setPage} showFilters={defaultTab !== 'overview'}
+        showStatusFilter={defaultTab === 'payments'} paymentStatus={paymentStatusFilter}
+        onPaymentStatusChange={(value) => { setPaymentStatusFilter(value); setPage(1); }}
         onEdit={(payment) => setModalPayment(payment)} onDelete={async (payment) => {
           if (!window.confirm(`Delete the payment of ${formatCurrency(payment.amount)} from ${payment.customerName}? This cannot be undone.`)) return;
           try { await api.delete(`/payments/${payment._id}`); setNotice({ message: 'Payment deleted.' }); refreshWorkspace(); }
@@ -317,7 +328,7 @@ function MonthlyChart({ data }) {
   return <div className="monthly-chart"><div className="chart-y-labels"><span>{formatCurrency(max)}</span><span>{formatCurrency(max / 2)}</span><span>₹0</span></div><svg viewBox="0 0 550 205" role="img" aria-label="Monthly revenue chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#d0103a" stopOpacity=".22" /><stop offset="100%" stopColor="#d0103a" stopOpacity="0" /></linearGradient></defs><path d={`M ${points[0].x} 180 L ${line.replaceAll(' ', ' L ')} L ${points.at(-1).x} 180 Z`} fill="url(#chartFill)" /><path d={`M ${line.replaceAll(' ', ' L ')}`} fill="none" stroke="#d0103a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />{points.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r="3.5" fill="#ffffff" stroke="#d0103a" strokeWidth="2" />)}</svg><div className="chart-month-labels">{MONTHS.map((month) => <span key={month}>{month.slice(0, 1)}</span>)}</div></div>;
 }
 
-function PaymentTable({ payments, pagination, loading, search, onSearch, sort, onSort, page, onPage, showFilters, onEdit, onDelete, onCollect, filters, customers, onFilterChange, onResetFilters, addPayment }) {
+function PaymentTable({ payments, pagination, loading, search, onSearch, sort, onSort, page, onPage, showFilters, showStatusFilter, paymentStatus, onPaymentStatusChange, onEdit, onDelete, onCollect, filters, customers, onFilterChange, onResetFilters, addPayment }) {
   const start = pagination.total ? (page - 1) * pagination.limit + 1 : 0;
   const end = Math.min(page * pagination.limit, pagination.total);
   return (
@@ -325,15 +336,82 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
       {showFilters && <div className="table-filters"><FilterBar filters={filters} customers={customers} onChange={onFilterChange} onReset={onResetFilters} /></div>}
       <div className="table-toolbar">
         <div><h2>{showFilters ? 'Matching payments' : 'Recent payments'}</h2><p>{pagination.total} {pagination.total === 1 ? 'transaction' : 'transactions'} found</p></div>
-        <div className="table-actions"><label className="search-box"><Search size={16} /><input value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Search customer…" aria-label="Search customer" /></label><label className="sort-box"><ArrowDownUp size={15} /><select value={sort} onChange={(event) => onSort(event.target.value)} aria-label="Sort payments"><option value="date_desc">Newest first</option><option value="date_asc">Oldest first</option><option value="amount_desc">Amount: high to low</option><option value="amount_asc">Amount: low to high</option></select></label>{!showFilters && <button className="button button-primary add-small" onClick={addPayment}><Plus size={16} /> Add payment</button>}</div>
+        <div className="table-actions">
+          <label className="search-box"><Search size={16} /><input value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Search name, village, or contact…" aria-label="Search payments" /></label>
+          {showStatusFilter && <label className="sort-box"><span>Status</span><select value={paymentStatus} onChange={(event) => onPaymentStatusChange(event.target.value)} aria-label="Filter payments by status"><option value="">All statuses</option><option value="Paid">Paid</option><option value="Pending">Pending</option></select></label>}
+          <label className="sort-box"><ArrowDownUp size={15} /><select value={sort} onChange={(event) => onSort(event.target.value)} aria-label="Sort payments"><option value="date_desc">Newest first</option><option value="date_asc">Oldest first</option><option value="amount_desc">Amount: high to low</option><option value="amount_asc">Amount: low to high</option></select></label>
+          {!showFilters && <button className="button button-primary add-small" onClick={addPayment}><Plus size={16} /> Add payment</button>}
+        </div>
       </div>
-      <div className="table-scroll">
+      <div className="table-scroll payments-table-scroll">
         <table className="payments-table payments-table-records">
-          <thead><tr><th>S.No</th><th>Payment date</th><th>Customer</th><th>Frame size</th><th>Frame amount</th><th>Amount received</th><th>Balance</th><th>Status</th><th>Payment mode</th><th>Notes</th><th>Actions</th></tr></thead>
+          <colgroup>
+            <col /><col /><col /><col /><col /><col /><col />
+            <col /><col /><col /><col /><col /><col />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>S.No</th>
+              <th>Payment date</th>
+              <th>Customer</th>
+              <th>Village name</th>
+              <th>Contact number</th>
+              <th>Frame size</th>
+              <th>Frame amount</th>
+              <th>Amount received</th>
+              <th>Balance</th>
+              <th>Status</th>
+              <th>Payment mode</th>
+              <th>Notes</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
           <tbody>
-          {loading ? <tr className="table-state-row"><td className="table-state-cell" colSpan="11"><div className="table-loading"><span className="spinner" /> Loading payment records…</div></td></tr>
-            : payments.length === 0 ? <tr className="table-state-row"><td className="table-state-cell" colSpan="11"><div className="empty-table"><span className="empty-icon"><WalletCards size={22} /></span><b>No payment records found</b><span>Try adjusting your filters or add a payment to get started.</span><button className="button button-primary" onClick={addPayment}><Plus size={16} /> Add payment</button></div></td></tr>
-              : payments.map((payment, index) => <tr key={payment._id}><td className="serial-cell" data-label="S.No">{start + index}</td><td data-label="Payment date"><span className="date-cell"><CalendarDays size={14} />{formatDate(payment.paymentDate)}</span></td><td data-label="Customer"><span className="customer-cell"><span className="customer-avatar">{payment.customerName.slice(0, 1).toUpperCase()}</span><b>{payment.customerName}</b></span></td><td data-label="Frame size">{payment.frameSize || '—'}</td><td className="amount-cell" data-label="Frame amount">{payment.frameAmount == null ? '—' : formatCurrency(payment.frameAmount)}</td><td className="amount-cell" data-label="Amount received">{formatCurrency(payment.amountReceived ?? payment.amount)}</td><td className="amount-cell" data-label="Balance">{payment.balanceAmount == null ? '—' : formatCurrency(payment.balanceAmount)}</td><td data-label="Status">{payment.paymentStatus ? <span className={`payment-status payment-${payment.paymentStatus.toLowerCase()}`}>{payment.paymentStatus}</span> : '—'}</td><td data-label="Payment mode"><span className={`mode-badge mode-${payment.paymentMode.toLowerCase().replace(/[^a-z]/g, '')}`}>{payment.paymentMode}</span></td><td className="notes-cell" data-label="Notes" title={payment.notes}>{payment.notes || '—'}</td><td data-label="Actions"><div className="row-actions">{payment.paymentStatus === 'Pending' && Number(payment.frameAmount) > 0 && Number(payment.balanceAmount) > 0 && <button type="button" className="collect-payment-button" title="Collect balance payment" aria-label={`Collect balance payment for ${payment.customerName}`} onClick={() => onCollect(payment)}>Paid</button>}<button type="button" title="Edit payment" aria-label={`Edit payment by ${payment.customerName}`} onClick={() => onEdit(payment)}><Pencil size={15} /></button><button type="button" className="delete-action" title="Delete payment" aria-label={`Delete payment by ${payment.customerName}`} onClick={() => onDelete(payment)}><Trash2 size={15} /></button></div></td></tr>)}
+            {loading ? (
+              <tr className="table-state-row">
+                <td className="table-state-cell" colSpan="13">
+                  <div className="table-loading"><span className="spinner" /> Loading payment records…</div>
+                </td>
+              </tr>
+            ) : payments.length === 0 ? (
+              <tr className="table-state-row">
+                <td className="table-state-cell" colSpan="13">
+                  <div className="empty-table">
+                    <span className="empty-icon"><WalletCards size={22} /></span>
+                    <b>No payment records found</b>
+                    <span>Try adjusting your filters or add a payment to get started.</span>
+                    <button className="button button-primary" onClick={addPayment}><Plus size={16} /> Add payment</button>
+                  </div>
+                </td>
+              </tr>
+            ) : payments.map((payment, index) => (
+              <tr key={payment._id}>
+                <td className="serial-cell" data-label="S.No">{start + index}</td>
+                <td data-label="Payment date"><span className="date-cell"><CalendarDays size={14} />{formatDate(payment.paymentDate)}</span></td>
+                <td data-label="Customer" title={payment.customerName}>
+                  <span className="customer-cell">
+                    <span className="customer-avatar">{payment.customerName.slice(0, 1).toUpperCase()}</span>
+                    <b>{payment.customerName}</b>
+                  </span>
+                </td>
+                <td data-label="Village name" title={payment.villageName}>{payment.villageName || '—'}</td>
+                <td data-label="Contact number">{payment.contactNumber || '—'}</td>
+                <td data-label="Frame size">{payment.frameSize || '—'}</td>
+                <td className="amount-cell" data-label="Frame amount">{payment.frameAmount == null ? '—' : formatCurrency(payment.frameAmount)}</td>
+                <td className="amount-cell" data-label="Amount received">{formatCurrency(payment.amountReceived ?? payment.amount)}</td>
+                <td className="amount-cell" data-label="Balance">{payment.balanceAmount == null ? '—' : formatCurrency(payment.balanceAmount)}</td>
+                <td data-label="Status">{payment.paymentStatus ? <span className={`payment-status payment-${payment.paymentStatus.toLowerCase()}`}>{payment.paymentStatus}</span> : '—'}</td>
+                <td data-label="Payment mode"><span className={`mode-badge mode-${payment.paymentMode.toLowerCase().replace(/[^a-z]/g, '')}`}>{payment.paymentMode}</span></td>
+                <td className="notes-cell" data-label="Notes" title={payment.notes}>{payment.notes || '—'}</td>
+                <td data-label="Actions">
+                  <div className="row-actions">
+                    {payment.paymentStatus === 'Pending' && Number(payment.frameAmount) > 0 && Number(payment.balanceAmount) > 0 && <button type="button" className="collect-payment-button" title="Collect balance payment" aria-label={`Collect balance payment for ${payment.customerName}`} onClick={() => onCollect(payment)}>Paid</button>}
+                    <button type="button" title="Edit payment" aria-label={`Edit payment by ${payment.customerName}`} onClick={() => onEdit(payment)}><Pencil size={15} /></button>
+                    <button type="button" className="delete-action" title="Delete payment" aria-label={`Delete payment by ${payment.customerName}`} onClick={() => onDelete(payment)}><Trash2 size={15} /></button>
+                  </div>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -349,6 +427,8 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
   const [form, setForm] = useState({
     paymentDate: payment ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(payment.paymentDate)) : TODAY,
     customerName: payment?.customerName || '',
+    villageName: payment?.villageName || '',
+    contactNumber: payment?.contactNumber || '',
     amount: payment?.amount ?? '',
     frameId: payment?.frameId?.toString() || '',
     amountReceived: payment?.amountReceived ?? payment?.amount ?? '',
@@ -431,6 +511,10 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
       setError('Enter a valid amount received.');
       return;
     }
+    if (form.contactNumber && !/^[6-9]\d{9}$/.test(form.contactNumber)) {
+      setError('Enter a valid 10-digit Indian mobile number.');
+      return;
+    }
     if (calculationError) {
       setError(calculationError);
       return;
@@ -440,6 +524,8 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
       const payload = {
         ...form,
         customerName: form.customerName.trim(),
+        villageName: form.villageName.trim(),
+        contactNumber: form.contactNumber.trim(),
         notes: form.notes.trim(),
       };
       if (frameFlow) {
@@ -475,6 +561,8 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
         <form className="payment-form" onSubmit={submit}>
           <label><span className="form-label-title">Payment received date<span className="required-mark">*</span></span><input type="date" required max={TODAY} value={form.paymentDate} onChange={(event) => update('paymentDate', event.target.value)} /></label>
           <label><span className="form-label-title">Customer name<span className="required-mark">*</span></span><input type="text" required minLength="2" maxLength="120" value={form.customerName} onChange={(event) => update('customerName', event.target.value)} placeholder="Enter customer name" /></label>
+          <label><span className="form-label-title">Village name</span><input type="text" maxLength="120" value={form.villageName} onChange={(event) => update('villageName', event.target.value)} placeholder="Enter village name" /></label>
+          <label><span className="form-label-title">Contact number</span><input type="tel" inputMode="numeric" autoComplete="tel" maxLength="10" pattern="[6-9][0-9]{9}" value={form.contactNumber} onChange={(event) => update('contactNumber', event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="10-digit mobile number" aria-invalid={Boolean(form.contactNumber && !/^[6-9]\d{9}$/.test(form.contactNumber))} /></label>
           {frameFlow ? <>
             <label><span className="form-label-title">Frame size<span className="required-mark">*</span></span>
               <select required disabled={framesLoading} value={form.frameId} onChange={(event) => selectFrame(event.target.value)}>
