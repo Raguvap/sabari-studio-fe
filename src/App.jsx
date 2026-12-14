@@ -34,6 +34,13 @@ function formatFrameDetails(payment) {
   return payment.frameSize || '—';
 }
 
+function getFrameCount(payment) {
+  if (payment.frames?.length) {
+    return payment.frames.reduce((total, frame) => total + Number(frame.quantity || 0), 0);
+  }
+  return payment.frameId || payment.frameSize ? 1 : 0;
+}
+
 function queryString(params) {
   return new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined)).toString();
 }
@@ -91,7 +98,7 @@ function LoginPage({ onLogin }) {
   return (
     <main className="login-page">
       <div className="login-decoration decoration-one" /><div className="login-decoration decoration-two" />
-      <Link to="/login" className="login-brand"><span className="brand-icon"><Activity size={21} /></span><span><b>SABARI STUDIO</b><small>PAYMENT MANAGEMENT</small></span></Link>
+      <Link to="/login" className="login-brand"><span className="brand-icon"><Activity size={21} /></span><span><b>SABARI STUDIOS</b><small>PAYMENT MANAGEMENT</small></span></Link>
       <section className="login-card">
         <span className="eyebrow">WELCOME BACK</span>
         <h1>Your finances, <em>in focus.</em></h1>
@@ -128,7 +135,7 @@ function DashboardLayout({ admin, onLogout }) {
     <div className="app-shell">
       {mobileMenu && <button className="mobile-backdrop" aria-label="Close navigation" onClick={() => setMobileMenu(false)} />}
       <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
-        <Link className="brand" to="/dashboard"><span className="brand-icon"><Activity size={21} /></span><span><b>SABARI STUDIO</b><small>PAYMENT MANAGEMENT</small></span></Link>
+        <Link className="brand" to="/dashboard"><span className="brand-icon"><Activity size={21} /></span><span><b>SABARI STUDIOS</b><small>PAYMENT MANAGEMENT</small></span></Link>
         <div className="nav-caption">WORKSPACE</div>
         <nav className="side-nav">
           <NavLink to="/dashboard" onClick={() => setMobileMenu(false)}><LayoutDashboard size={18} /><span>Dashboard</span></NavLink>
@@ -184,6 +191,7 @@ function PaymentsWorkspace({ defaultTab }) {
   const [error, setError] = useState('');
   const [modalPayment, setModalPayment] = useState(undefined);
   const [collectionPayment, setCollectionPayment] = useState(null);
+  const [deliveryPayment, setDeliveryPayment] = useState(null);
   const [notice, setNotice] = useNotice();
   const [searchText, setSearchText] = useState('');
   const [analyticsYear, setAnalyticsYear] = useState(String(currentYear));
@@ -259,12 +267,13 @@ function PaymentsWorkspace({ defaultTab }) {
           if (!window.confirm(`Delete the payment of ${formatCurrency(payment.amount)} from ${payment.customerName}? This cannot be undone.`)) return;
           try { await api.delete(`/payments/${payment._id}`); setNotice({ message: 'Payment deleted.' }); refreshWorkspace(); }
           catch (requestError) { setNotice({ type: 'error', message: getError(requestError) }); }
-        }} onCollect={setCollectionPayment}
+        }}         onCollect={setCollectionPayment} onDeliver={setDeliveryPayment}
         filters={filters} customers={customers} onFilterChange={updateFilter} onResetFilters={resetFilters}
         addPayment={() => setModalPayment(null)}
       />
       {modalPayment !== undefined && <PaymentModal payment={modalPayment} onClose={() => setModalPayment(undefined)} onSaved={(message) => { setModalPayment(undefined); setNotice({ message }); refreshWorkspace(); }} onError={(message) => setNotice({ type: 'error', message })} />}
       {collectionPayment && <BalanceCollectionModal payment={collectionPayment} onClose={() => setCollectionPayment(null)} onSaved={() => { setCollectionPayment(null); setNotice({ message: 'Balance payment collected successfully.' }); refreshWorkspace(); }} onError={(message) => setNotice({ type: 'error', message })} />}
+      {deliveryPayment && <DeliveryConfirmationModal payment={deliveryPayment} onClose={() => setDeliveryPayment(null)} onSaved={() => { setDeliveryPayment(null); setNotice({ message: 'Frame delivery confirmed.' }); refreshWorkspace(); }} onError={(message) => setNotice({ type: 'error', message })} />}
     </>
   );
 }
@@ -291,8 +300,10 @@ function SummaryCards({ summary, loading }) {
     { title: 'Total frame amount', amount: summary?.totalFrameAmount, caption: 'Based on active filters', icon: CircleDollarSign, tone: 'blue' },
     { title: 'Total received amount', amount: summary?.totalReceivedAmount, caption: 'Based on active filters', icon: CreditCard, tone: 'teal' },
     { title: 'Total balance amount', amount: summary?.totalBalanceAmount, caption: 'Outstanding in matching records', icon: WalletCards, tone: 'red' },
-    { title: 'Paid Transactions', amount: summary?.paidTransactionCount, caption: 'Matching your filters', icon: CircleCheck, tone: 'paid', number: true },
-    { title: 'Pending Transactions', amount: summary?.pendingTransactionCount, caption: 'Matching your filters', icon: Clock3, tone: 'pending', number: true },
+    { title: 'Paid Frames', amount: summary?.paidTransactionCount, caption: 'Matching your filters', icon: CircleCheck, tone: 'paid', number: true },
+    { title: 'Pending Frames', amount: summary?.pendingTransactionCount, caption: 'Matching your filters', icon: Clock3, tone: 'pending', number: true },
+    { title: 'Delivered Orders', amount: summary?.deliveredTransactionCount, caption: 'Delivered transactions in filters', icon: CircleCheck, tone: 'green', number: true },
+    { title: 'On Progress Orders', amount: summary?.onProgressTransactionCount, caption: 'Undelivered transactions in filters', icon: Clock3, tone: 'violet', number: true },
     { title: "Today's collection", amount: summary?.todayRevenue, caption: 'Received today · IST', icon: Banknote, tone: 'amber' },
     { title: 'Transactions', amount: summary?.transactionCount, caption: 'Matching your filters', icon: WalletCards, tone: 'violet', number: true },
     { title: 'Customers', amount: summary?.customerCount, caption: 'Unique in filtered records', icon: Users, tone: 'rose', number: true },
@@ -335,7 +346,7 @@ function MonthlyChart({ data }) {
   return <div className="monthly-chart"><div className="chart-y-labels"><span>{formatCurrency(max)}</span><span>{formatCurrency(max / 2)}</span><span>₹0</span></div><svg viewBox="0 0 550 205" role="img" aria-label="Monthly revenue chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#d0103a" stopOpacity=".22" /><stop offset="100%" stopColor="#d0103a" stopOpacity="0" /></linearGradient></defs><path d={`M ${points[0].x} 180 L ${line.replaceAll(' ', ' L ')} L ${points.at(-1).x} 180 Z`} fill="url(#chartFill)" /><path d={`M ${line.replaceAll(' ', ' L ')}`} fill="none" stroke="#d0103a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />{points.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r="3.5" fill="#ffffff" stroke="#d0103a" strokeWidth="2" />)}</svg><div className="chart-month-labels">{MONTHS.map((month) => <span key={month}>{month.slice(0, 1)}</span>)}</div></div>;
 }
 
-function PaymentTable({ payments, pagination, loading, search, onSearch, sort, onSort, page, onPage, showFilters, showStatusFilter, paymentStatus, onPaymentStatusChange, onEdit, onDelete, onCollect, filters, customers, onFilterChange, onResetFilters, addPayment }) {
+function PaymentTable({ payments, pagination, loading, search, onSearch, sort, onSort, page, onPage, showFilters, showStatusFilter, paymentStatus, onPaymentStatusChange, onEdit, onDelete, onCollect, onDeliver, filters, customers, onFilterChange, onResetFilters, addPayment }) {
   const start = pagination.total ? (page - 1) * pagination.limit + 1 : 0;
   const end = Math.min(page * pagination.limit, pagination.total);
   return (
@@ -354,7 +365,7 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
         <table className="payments-table payments-table-records">
           <colgroup>
             <col /><col /><col /><col /><col />
-            <col /><col /><col /><col /><col />
+            <col /><col /><col /><col /><col /><col />
           </colgroup>
           <thead>
             <tr>
@@ -367,19 +378,20 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
               <th>Balance</th>
               <th>Status</th>
               <th>Payment mode</th>
+              <th>Delivery status</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr className="table-state-row">
-                <td className="table-state-cell" colSpan="10">
+                <td className="table-state-cell" colSpan="11">
                   <div className="table-loading"><span className="spinner" /> Loading payment records…</div>
                 </td>
               </tr>
             ) : payments.length === 0 ? (
               <tr className="table-state-row">
-                <td className="table-state-cell" colSpan="10">
+                <td className="table-state-cell" colSpan="11">
                   <div className="empty-table">
                     <span className="empty-icon"><WalletCards size={22} /></span>
                     <b>No payment records found</b>
@@ -404,9 +416,14 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
                 <td className="amount-cell" data-label="Balance">{payment.balanceAmount == null ? '—' : formatCurrency(payment.balanceAmount)}</td>
                 <td data-label="Status">{payment.paymentStatus ? <span className={`payment-status payment-${payment.paymentStatus.toLowerCase()}`}>{payment.paymentStatus}</span> : '—'}</td>
                 <td data-label="Payment mode"><span className={`mode-badge mode-${payment.paymentMode.toLowerCase().replace(/[^a-z]/g, '')}`}>{payment.paymentMode}</span></td>
+                <td data-label="Delivery status">
+                  <span className={`delivery-status delivery-${(payment.deliveryStatus || 'On Progress') === 'Delivered' ? 'delivered' : 'progress'}`}>{payment.deliveryStatus || 'On Progress'}</span>
+                  {payment.deliveryStatus === 'Delivered' && payment.deliveryDate && <small className="delivery-date">{formatDate(payment.deliveryDate)}</small>}
+                </td>
                 <td data-label="Actions">
                   <div className="row-actions">
                     {payment.paymentStatus === 'Pending' && Number(payment.frameAmount) > 0 && Number(payment.balanceAmount) > 0 && <button type="button" className="collect-payment-button" title="Collect balance payment" aria-label={`Collect balance payment for ${payment.customerName}`} onClick={() => onCollect(payment)}>Paid</button>}
+                    {(payment.deliveryStatus || 'On Progress') === 'On Progress' && <button type="button" className="delivery-confirm-button" title="Confirm frame delivery" aria-label={`Confirm frame delivery for ${payment.customerName}`} onClick={() => onDeliver(payment)}>Delivered</button>}
                     <button type="button" title="Edit payment" aria-label={`Edit payment by ${payment.customerName}`} onClick={() => onEdit(payment)}><Pencil size={15} /></button>
                     <button type="button" className="delete-action" title="Delete payment" aria-label={`Delete payment by ${payment.customerName}`} onClick={() => onDelete(payment)}><Trash2 size={15} /></button>
                   </div>
@@ -735,6 +752,64 @@ function BalanceCollectionModal({ payment, onClose, onSaved, onError }) {
           <div className="modal-footer">
             <button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
             <button type="submit" className="button button-primary" disabled={busy || !validAmount}>{busy ? 'Saving…' : 'Confirm payment'} {!busy && <Check size={16} />}</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function DeliveryConfirmationModal({ payment, onClose, onSaved, onError }) {
+  const [deliveryDate, setDeliveryDate] = useState(TODAY);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const deliveredCount = getFrameCount(payment);
+  const dateValue = new Date(`${deliveryDate}T00:00:00Z`);
+  const validDeliveryDate = /^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)
+    && Number.isFinite(dateValue.getTime())
+    && dateValue.toISOString().slice(0, 10) === deliveryDate;
+
+  async function submit(event) {
+    event.preventDefault();
+    setError('');
+    if (!validDeliveryDate) {
+      setError('Choose a valid delivery date.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.patch(`/payments/${payment._id}/deliver`, { deliveryDate });
+      onSaved();
+    } catch (requestError) {
+      const message = getError(requestError);
+      setError(message);
+      onError(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+      <section className="payment-modal delivery-modal" role="dialog" aria-modal="true" aria-labelledby="delivery-modal-title">
+        <div className="modal-heading">
+          <div><span className="eyebrow">FRAME DELIVERY</span><h2 id="delivery-modal-title">Confirm Frame Delivery</h2><p>Confirm delivery for {payment.customerName}.</p></div>
+          <button className="modal-close" onClick={onClose} disabled={busy} aria-label="Close"><X size={20} /></button>
+        </div>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <form className="payment-form" onSubmit={submit}>
+          <div className="delivery-details">
+            <div><span>Customer</span><b>{payment.customerName}</b></div>
+            <div><span>Frame details</span><b>{formatFrameDetails(payment)}</b></div>
+            <label><span>Delivered count</span><input type="number" value={deliveredCount} readOnly aria-label="Total frame count" /></label>
+          </div>
+          <label>
+            <span className="form-label-title">Delivery date<span className="required-mark">*</span></span>
+            <input type="date" required value={deliveryDate} onChange={(event) => setDeliveryDate(event.target.value)} aria-invalid={!validDeliveryDate} />
+          </label>
+          <div className="modal-footer">
+            <button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+            <button type="submit" className="button button-primary" disabled={busy || !validDeliveryDate}>{busy ? 'Saving…' : 'Confirm Delivery'} {!busy && <Check size={16} />}</button>
           </div>
         </form>
       </section>
