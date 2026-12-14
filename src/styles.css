@@ -159,12 +159,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .sort-box select { max-width: 148px; border: 0; outline: 0; color: #475569; background: transparent; font-size: 9px; }
 .table-scroll { width: 100%; overflow-x: auto; }
 .payments-table { width: 100%; min-width: 790px; border-collapse: collapse; text-align: left; }
-.payments-table-records { min-width: 1141px; table-layout: fixed; }
+.payments-table-records { min-width: 1251px; table-layout: fixed; }
 .payments-table-records col:nth-child(1) { width: 56px; }
 .payments-table-records col:nth-child(2) { width: 130px; }
 .payments-table-records col:nth-child(3) { width: 170px; }
-.payments-table-records col:nth-child(4) { width: 95px; }
-.payments-table-records col:nth-child(5) { width: 115px; }
+.payments-table-records col:nth-child(4) { width: 200px; }
+.payments-table-records col:nth-child(5) { width: 120px; }
 .payments-table-records col:nth-child(6) { width: 130px; }
 .payments-table-records col:nth-child(7) { width: 100px; }
 .payments-table-records col:nth-child(8) { width: 90px; }
@@ -253,6 +253,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .payment-form textarea { min-height: 83px; padding: 10px; resize: vertical; font-size: 11px; }
 .payment-form input::placeholder, .payment-form textarea::placeholder, .login-card input::placeholder { color: #8591a3; opacity: 1; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.selected-frame-table-scroll { width: 100%; overflow-x: auto; border: 1px solid #e8edf4; border-radius: 9px; }
+.selected-frame-table { width: 100%; min-width: 560px; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.selected-frame-table th, .selected-frame-table td { padding: 8px 9px; border-bottom: 1px solid #eef1f6; color: #8f0b29; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.selected-frame-table th { color: #8f0b29; background: #f8fafc; font-size: 8px; font-weight: 800; text-transform: uppercase; }
+.selected-frame-table th:nth-child(1) { width: 19%; }
+.selected-frame-table th:nth-child(2) { width: 20%; text-align: right; }
+.selected-frame-table th:nth-child(3) { width: 15%; text-align: center; }
+.selected-frame-table th:nth-child(4) { width: 23%; text-align: right; }
+.selected-frame-table th:nth-child(5) { width: 23%; text-align: center; }
+.selected-frame-table td:nth-child(2), .selected-frame-table td:nth-child(4) { text-align: right; }
+.selected-frame-table td:nth-child(3), .selected-frame-table td:nth-child(5) { text-align: center; }
+.selected-frame-table td input { min-height: 30px; padding: 0 7px; color: #8f0b29; font-size: 10px; font-weight: 700; text-align: center; }
+.remove-frame-button { padding: 5px 8px; border: 1px solid #f1cbd4; border-radius: 6px; color: #b10d32; background: #fff; font-size: 8px; font-weight: 700; }
+.remove-frame-button:hover { background: #fff0f3; }
 .payment-breakdown { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 12px; padding: 12px; border: 1px solid #f1cbd4; border-radius: 9px; background: linear-gradient(120deg, #fff5f7, #fff); }
 .payment-breakdown label, .payment-breakdown > div { display: grid; align-content: end; gap: 7px; color: #334155; font-size: 10px; font-weight: 700; }
 .payment-breakdown input { min-height: 38px; padding: 0 9px; border: 1px solid #e8dfe3; border-radius: 7px; color: #1e293b; background: #fff; font-size: 11px; font-weight: 700; }
@@ -398,7 +412,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .payments-table tbody .table-state-cell { padding: 0; }
   .payments-table .empty-table { min-height: 165px; padding: 20px 10px; white-space: normal; }
   .payments-table .table-loading { min-height: 130px; }
-  .payments-table-records { display: table; min-width: 1141px; }
+  .payments-table-records { display: table; min-width: 1516px; }
   .payments-table-records thead { display: table-header-group; }
   .payments-table-records tbody { display: table-row-group; }
   .payments-table-records tbody tr:not(.table-state-row) { display: table-row; padding: 0; }

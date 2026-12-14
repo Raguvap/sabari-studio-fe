@@ -27,6 +27,13 @@ function formatDate(value) {
   return value ? displayDate.format(new Date(value)) : '—';
 }
 
+function formatFrameDetails(payment) {
+  if (payment.frames?.length) {
+    return payment.frames.map((frame) => `${frame.frameSize} (${frame.quantity})`).join(', ');
+  }
+  return payment.frameSize || '—';
+}
+
 function queryString(params) {
   return new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined)).toString();
 }
@@ -354,7 +361,7 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
               <th>S.No</th>
               <th>Payment date</th>
               <th>Customer</th>
-              <th>Frame size</th>
+              <th>Frame details</th>
               <th>Frame amount</th>
               <th>Amount received</th>
               <th>Balance</th>
@@ -391,7 +398,7 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
                     <b>{payment.customerName}</b>
                   </span>
                 </td>
-                <td data-label="Frame size">{payment.frameSize || '—'}</td>
+                <td data-label="Frame details" title={formatFrameDetails(payment)}>{formatFrameDetails(payment)}</td>
                 <td className="amount-cell" data-label="Frame amount">{payment.frameAmount == null ? '—' : formatCurrency(payment.frameAmount)}</td>
                 <td className="amount-cell" data-label="Amount received">{formatCurrency(payment.amountReceived ?? payment.amount)}</td>
                 <td className="amount-cell" data-label="Balance">{payment.balanceAmount == null ? '—' : formatCurrency(payment.balanceAmount)}</td>
@@ -416,7 +423,7 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
 
 function PaymentModal({ payment, onClose, onSaved, onError }) {
   const isEdit = Boolean(payment);
-  const frameFlow = !isEdit || Boolean(payment.frameId);
+  const frameFlow = !isEdit || Boolean(payment.frames?.length || payment.frameId);
   const [idempotencyKey] = useState(() => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const [form, setForm] = useState({
     paymentDate: payment ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(payment.paymentDate)) : TODAY,
@@ -424,17 +431,32 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
     villageName: payment?.villageName || '',
     contactNumber: payment?.contactNumber || '',
     amount: payment?.amount ?? '',
-    frameId: payment?.frameId?.toString() || '',
     amountReceived: payment?.amountReceived ?? payment?.amount ?? '',
     paymentMode: payment?.paymentMode || 'Cash',
     notes: payment?.notes || '',
   });
+  const [selectedFrames, setSelectedFrames] = useState(() => {
+    if (payment?.frames?.length) {
+      return payment.frames.map((frame) => ({
+        frameId: frame.frameId?._id?.toString() || frame.frameId?.toString() || '',
+        frameSize: frame.frameSize,
+        frameAmount: Number(frame.frameAmount),
+        quantity: Number(frame.quantity) || 1,
+      }));
+    }
+    return payment?.frameId ? [{
+      frameId: payment.frameId.toString(),
+      frameSize: payment.frameSize,
+      frameAmount: Number(payment.frameAmount),
+      quantity: 1,
+    }] : [];
+  });
+  const [frameSelection, setFrameSelection] = useState('');
   const [frames, setFrames] = useState([]);
   const [framesLoading, setFramesLoading] = useState(frameFlow);
   const [framesError, setFramesError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [calculationError, setCalculationError] = useState('');
 
   useEffect(() => {
     if (!frameFlow) return undefined;
@@ -454,51 +476,84 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
     return () => { active = false; };
   }, [frameFlow]);
 
-  const selectedFrame = frames.find((frame) => frame._id === form.frameId);
-  const frameAmount = selectedFrame?.frameAmount ?? payment?.frameAmount ?? '';
-  const hasFrameAmount = frameAmount !== '' && Number.isFinite(Number(frameAmount));
+  const activeFrames = frames.filter((frame) => frame.status === 'Active');
+  const selectedFrameIds = new Set(selectedFrames.map((frame) => frame.frameId));
+  const availableFrames = activeFrames.filter((frame) => !selectedFrameIds.has(frame._id));
+  const frameRows = selectedFrames.map((frame) => {
+    const configuredFrame = frames.find((entry) => entry._id === frame.frameId);
+    const frameSize = configuredFrame?.frameSize ?? frame.frameSize;
+    const frameAmount = Number(configuredFrame?.frameAmount ?? frame.frameAmount);
+    const quantity = Number(frame.quantity);
+    const quantityValid = Number.isSafeInteger(quantity) && quantity > 0;
+    const rawSubtotal = quantityValid ? frameAmount * quantity : Number.NaN;
+    const subtotalValid = Number.isFinite(rawSubtotal) && Number.isSafeInteger(Math.round(rawSubtotal * 100));
+    const subtotal = subtotalValid
+      ? Math.round((rawSubtotal + Number.EPSILON) * 100) / 100
+      : 0;
+    return { ...frame, frameSize, frameAmount, quantityValid, subtotalValid, subtotal };
+  });
+  const rawTotalFrameAmount = frameRows.reduce((total, frame) => total + frame.subtotal, 0);
+  const totalFrameAmount = Number.isFinite(rawTotalFrameAmount)
+    ? Math.round((rawTotalFrameAmount + Number.EPSILON) * 100) / 100
+    : 0;
+  const totalFrameAmountValid = Number.isSafeInteger(Math.round(totalFrameAmount * 100))
+    && totalFrameAmount > 0 && totalFrameAmount <= 999999999;
+  const hasFrameAmount = frameRows.length > 0
+    && frameRows.every((frame) => frame.quantityValid && frame.subtotalValid)
+    && totalFrameAmountValid;
   const receivedAmount = form.amountReceived === '' ? 0 : Number(form.amountReceived);
   const balanceAmount = hasFrameAmount && Number.isFinite(receivedAmount)
-    ? Math.max(0, Math.round((Number(frameAmount) - receivedAmount + Number.EPSILON) * 100) / 100)
+    ? Math.max(0, Math.round((totalFrameAmount - receivedAmount + Number.EPSILON) * 100) / 100)
     : '';
   const paymentStatus = hasFrameAmount ? (balanceAmount === 0 ? 'Paid' : 'Pending') : '';
+  const calculationError = frameRows.some((frame) => !frame.quantityValid)
+    ? 'Each frame count must be a positive whole number.'
+    : frameRows.some((frame) => !frame.subtotalValid)
+      ? 'A frame subtotal is too large.'
+      : frameRows.length > 0 && totalFrameAmount > 999999999
+        ? 'Total frame amount exceeds the supported maximum.'
+        : form.amountReceived !== '' && (!Number.isFinite(receivedAmount) || receivedAmount < 0)
+          ? 'Amount received must be a valid non-negative amount.'
+          : form.amountReceived !== '' && hasFrameAmount && receivedAmount > totalFrameAmount
+            ? 'Amount received cannot exceed the total frame amount.'
+            : '';
 
   function update(key, value) { setForm((current) => ({ ...current, [key]: value })); }
 
   function selectFrame(frameId) {
-    update('frameId', frameId);
-    const nextFrame = frames.find((frame) => frame._id === frameId);
-    if (form.amountReceived !== '' && nextFrame && Number(form.amountReceived) > nextFrame.frameAmount) {
-      setCalculationError('Amount received cannot exceed the selected frame amount.');
-    } else {
-      setCalculationError('');
+    const selected = availableFrames.find((frame) => frame._id === frameId);
+    if (selected) {
+      setSelectedFrames((current) => current.some((frame) => frame.frameId === selected._id)
+        ? current
+        : [...current, {
+          frameId: selected._id,
+          frameSize: selected.frameSize,
+          frameAmount: Number(selected.frameAmount),
+          quantity: 1,
+        }]);
     }
+    setFrameSelection('');
   }
 
-  function updateReceivedAmount(value) {
-    if (value === '') {
-      update('amountReceived', '');
-      setCalculationError('');
-      return;
-    }
-    const amount = Number(value);
-    if (amount < 0) {
-      setCalculationError('Amount received cannot be negative.');
-      return;
-    }
-    if (hasFrameAmount && amount > Number(frameAmount)) {
-      setCalculationError('Amount received cannot exceed the frame amount.');
-      return;
-    }
-    update('amountReceived', value);
-    setCalculationError('');
+  function updateFrameQuantity(frameId, quantity) {
+    setSelectedFrames((current) => current.map((frame) => frame.frameId === frameId
+      ? { ...frame, quantity }
+      : frame));
+  }
+
+  function removeFrame(frameId) {
+    setSelectedFrames((current) => current.filter((frame) => frame.frameId !== frameId));
   }
 
   async function submit(event) {
     event.preventDefault();
     setError('');
-    if (frameFlow && !form.frameId) {
-      setError('Select a frame size before saving this payment.');
+    if (frameFlow && selectedFrames.length === 0) {
+      setError('Select at least one frame size before saving this payment.');
+      return;
+    }
+    if (frameFlow && !hasFrameAmount) {
+      setError(calculationError || 'Enter a valid positive whole number for each frame count.');
       return;
     }
     if (frameFlow && (form.amountReceived === '' || !Number.isFinite(Number(form.amountReceived)))) {
@@ -523,10 +578,16 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
         notes: form.notes.trim(),
       };
       if (frameFlow) {
+        payload.frames = selectedFrames.map((frame) => ({
+          frameId: frame.frameId,
+          quantity: Number(frame.quantity),
+        }));
         payload.amountReceived = Number(form.amountReceived);
         delete payload.amount;
+        delete payload.frameId;
       } else {
         payload.amount = Number(form.amount);
+        delete payload.frames;
         delete payload.frameId;
         delete payload.amountReceived;
       }
@@ -541,10 +602,6 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
       setBusy(false);
     }
   }
-  const activeFrames = frames.filter((frame) => frame.status === 'Active');
-  const frameOptions = activeFrames.some((frame) => frame._id === form.frameId) || !selectedFrame
-    ? activeFrames
-    : [...activeFrames, selectedFrame];
 
   return (
     <div className="modal-backdrop payment-form-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
@@ -563,27 +620,42 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
           </div>
           {frameFlow ? <>
             <label><span className="form-label-title">Frame size<span className="required-mark">*</span></span>
-              <select required disabled={framesLoading} value={form.frameId} onChange={(event) => selectFrame(event.target.value)}>
-                <option value="">{framesLoading ? 'Loading frame sizes…' : activeFrames.length ? 'Select frame size' : 'No active frame sizes'}</option>
-                {frameOptions.map((frame) => <option key={frame._id} value={frame._id}>{frame.frameSize} — {formatCurrency(frame.frameAmount)}{frame.status !== 'Active' ? ' (inactive, existing payment)' : ''}</option>)}
+              <select disabled={framesLoading || availableFrames.length === 0} value={frameSelection} onChange={(event) => selectFrame(event.target.value)}>
+                <option value="">{framesLoading ? 'Loading frame sizes…' : availableFrames.length ? 'Select a frame size to add' : selectedFrames.length ? 'All active frame sizes selected' : 'No active frame sizes'}</option>
+                {availableFrames.map((frame) => <option key={frame._id} value={frame._id}>{frame.frameSize} — {formatCurrency(frame.frameAmount)}</option>)}
               </select>
             </label>
             {activeFrames.length === 0 && !framesLoading && !framesError && <p className="frame-form-help">Add an active frame size in <Link to="/frames" className="text-link">Frame Details</Link> before recording this payment.</p>}
+            {frameRows.length > 0 && <div className="selected-frame-table-scroll">
+              <table className="selected-frame-table">
+                <thead><tr><th>Frame size</th><th>Frame amount</th><th>Count</th><th>Subtotal</th><th>Action</th></tr></thead>
+                <tbody>{frameRows.map((frame) => (
+                  <tr key={frame.frameId}>
+                    <td>{frame.frameSize}</td>
+                    <td>{formatCurrency(frame.frameAmount)}</td>
+                    <td><input type="number" min="1" step="1" required value={frame.quantity} onChange={(event) => updateFrameQuantity(frame.frameId, event.target.value)} aria-label={`Count for ${frame.frameSize}`} aria-invalid={!frame.quantityValid} /></td>
+                    <td>{frame.subtotalValid ? formatCurrency(frame.subtotal) : '—'}</td>
+                    <td><button type="button" className="remove-frame-button" onClick={() => removeFrame(frame.frameId)}>Remove</button></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>}
+            {frameRows.length > 0 && calculationError && <p className="field-error" role="alert">{calculationError}</p>}
             <div className="form-row">
-              <label>Frame amount<input type="number" value={frameAmount} readOnly placeholder="Select a frame size" /></label>
-              <label><span className="form-label-title">Amount received<span className="required-mark">*</span></span><input type="number" required min="0" max={hasFrameAmount ? frameAmount : undefined} step="0.01" value={form.amountReceived} onChange={(event) => updateReceivedAmount(event.target.value)} disabled={!form.frameId} placeholder="0.00" aria-invalid={Boolean(calculationError)} /></label>
+              <label>Total frame amount<input type="number" value={totalFrameAmount.toFixed(2)} readOnly placeholder="Select frame sizes" /></label>
+              <label><span className="form-label-title">Amount received<span className="required-mark">*</span></span><input type="number" required min="0" max={hasFrameAmount ? totalFrameAmount : undefined} step="0.01" value={form.amountReceived} onChange={(event) => update('amountReceived', event.target.value)} disabled={!hasFrameAmount} placeholder="0.00" aria-invalid={Boolean(calculationError)} /></label>
             </div>
-            {calculationError && <p className="field-error" role="alert">{calculationError}</p>}
+            {calculationError && frameRows.length === 0 && <p className="field-error" role="alert">{calculationError}</p>}
             <div className="payment-breakdown">
               <label>Balance amount<input type="number" value={balanceAmount} readOnly placeholder="—" /></label>
-              <div><span>Payment status</span><span className={`payment-status payment-${paymentStatus.toLowerCase()}`}>{paymentStatus || 'Select a frame'}</span></div>
+              <div><span>Payment status</span><span className={`payment-status payment-${paymentStatus.toLowerCase()}`}>{paymentStatus || 'Select frame sizes'}</span></div>
             </div>
           </> : <label><span className="form-label-title">Payment amount<span className="required-mark">*</span></span><div className="amount-input"><span>₹</span><input type="number" required min="0.01" max="999999999" step="0.01" value={form.amount} onChange={(event) => update('amount', event.target.value)} placeholder="0.00" /></div></label>}
           <div className="form-row">
             <label><span className="form-label-title">Payment mode<span className="required-mark">*</span></span><select value={form.paymentMode} onChange={(event) => update('paymentMode', event.target.value)}>{PAYMENT_MODES.map((mode) => <option key={mode}>{mode}</option>)}</select></label>
             <label>Notes <span className="optional-label">Optional</span><textarea rows="3" maxLength="1000" value={form.notes} onChange={(event) => update('notes', event.target.value)} placeholder="Add a note about this payment" /></label>
           </div>
-          <div className="modal-footer"><button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={busy || (frameFlow && (framesLoading || !form.frameId || form.amountReceived === ''))}>{busy ? 'Saving…' : isEdit ? 'Save changes' : 'Save payment'} {!busy && <ArrowRight size={16} />}</button></div>
+          <div className="modal-footer"><button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={busy || (frameFlow && (framesLoading || !hasFrameAmount || form.amountReceived === '' || Boolean(calculationError)))}>{busy ? 'Saving…' : isEdit ? 'Save changes' : 'Save payment'} {!busy && <ArrowRight size={16} />}</button></div>
         </form>
       </section>
     </div>
@@ -645,7 +717,7 @@ function BalanceCollectionModal({ payment, onClose, onSaved, onError }) {
         <form className="payment-form" onSubmit={submit}>
           <div className="collection-details" aria-label="Payment details">
             <div><span>Customer</span><b>{payment.customerName}</b></div>
-            <div><span>Frame size</span><b>{payment.frameSize || '—'}</b></div>
+            <div><span>Frame details</span><b>{formatFrameDetails(payment)}</b></div>
             <div><span>Total frame amount</span><b>{formatCurrency(frameAmount)}</b></div>
             <div><span>Already received</span><b>{formatCurrency(currentReceived)}</b></div>
             <div><span>Current balance</span><b>{formatCurrency(currentBalance)}</b></div>
