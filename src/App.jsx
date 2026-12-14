@@ -98,7 +98,7 @@ function LoginPage({ onLogin }) {
   return (
     <main className="login-page">
       <div className="login-decoration decoration-one" /><div className="login-decoration decoration-two" />
-      <Link to="/login" className="login-brand"><span className="brand-icon"><Activity size={21} /></span><span><b>SABARI STUDIOS</b><small>PAYMENT MANAGEMENT</small></span></Link>
+      <Link to="/login" className="login-brand"><img className="brand-logo" src="/sabari-studio-logo.png" alt="" aria-hidden="true" /><span><b>SABARI STUDIOS</b><small>PAYMENT MANAGEMENT</small></span></Link>
       <section className="login-card">
         <span className="eyebrow">WELCOME BACK</span>
         <h1>Your finances, <em>in focus.</em></h1>
@@ -135,7 +135,7 @@ function DashboardLayout({ admin, onLogout }) {
     <div className="app-shell">
       {mobileMenu && <button className="mobile-backdrop" aria-label="Close navigation" onClick={() => setMobileMenu(false)} />}
       <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
-        <Link className="brand" to="/dashboard"><span className="brand-icon"><Activity size={21} /></span><span><b>SABARI STUDIOS</b><small>PAYMENT MANAGEMENT</small></span></Link>
+        <Link className="brand" to="/dashboard"><img className="brand-logo" src="/sabari-studio-logo.png" alt="" aria-hidden="true" /><span><b>SABARI STUDIOS</b><small>PAYMENT MANAGEMENT</small></span></Link>
         <div className="nav-caption">WORKSPACE</div>
         <nav className="side-nav">
           <NavLink to="/dashboard" onClick={() => setMobileMenu(false)}><LayoutDashboard size={18} /><span>Dashboard</span></NavLink>
