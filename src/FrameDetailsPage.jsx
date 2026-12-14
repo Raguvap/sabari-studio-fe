@@ -4,9 +4,19 @@ import api, { getError } from './api.js';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 const displayDate = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const frameSizeCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 function formatCurrency(value) {
   return currency.format(Number(value) || 0);
+}
+
+function compareFrameSizes(left, right) {
+  const leftSize = String(left.frameSize || '').trim();
+  const rightSize = String(right.frameSize || '').trim();
+  const leftStartsWithNumber = /^\d/.test(leftSize);
+  const rightStartsWithNumber = /^\d/.test(rightSize);
+  if (leftStartsWithNumber !== rightStartsWithNumber) return leftStartsWithNumber ? 1 : -1;
+  return frameSizeCollator.compare(leftSize, rightSize);
 }
 
 function FrameNotice({ notice, onClose }) {
@@ -46,7 +56,7 @@ export default function FrameDetailsPage() {
 
   const visibleFrames = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return frames.filter((frame) => {
+    return [...frames].sort(compareFrameSizes).filter((frame) => {
       const matchesSearch = !term || `${frame.frameSize} ${frame.status} ${frame.frameAmount}`.toLowerCase().includes(term);
       return matchesSearch && (!statusFilter || frame.status === statusFilter);
     });

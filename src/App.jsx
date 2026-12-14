@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity, ArrowDown, ArrowDownUp, ArrowRight, Banknote, CalendarDays, Check, CircleCheck,
   ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, Clock3, CreditCard,
-  Image, LayoutDashboard, LogOut, Menu, Pencil, Plus, Search, ShieldCheck, Trash2, TrendingUp,
+  FileText, Image, LayoutDashboard, LogOut, Menu, Pencil, Plus, Search, ShieldCheck, Trash2, TrendingUp,
   Users, WalletCards, X,
 } from 'lucide-react';
 import api, { getError } from './api.js';
 import FrameDetailsPage from './FrameDetailsPage.jsx';
+const PaymentReportsPage = lazy(() => import('./PaymentReportsPage.jsx'));
 
 const PAYMENT_MODES = ['Cash', 'GPay', 'PhonePe', 'Paytm', 'Bank Transfer', 'Card', 'Other'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -69,6 +70,7 @@ function App() {
         <Route path="/analytics" element={<PaymentsWorkspace defaultTab="analytics" />} />
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/frames" element={<FrameDetailsPage />} />
+        <Route path="/reports" element={<Suspense fallback={<div className="card report-loading-page"><span className="spinner" /> Loading reports…</div>}><PaymentReportsPage /></Suspense>} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Route>
     </Routes>
@@ -120,7 +122,7 @@ function DashboardLayout({ admin, onLogout }) {
   const [mobileMenu, setMobileMenu] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const pageTitles = { '/dashboard': ['Dashboard', 'Your studio’s payment overview'], '/payments': ['Payments', 'Review and manage payment history'], '/analytics': ['Analytics', 'Understand your collections over time'], '/customers': ['Customers', 'A summary of customer payments'], '/frames': ['Frame Details', 'Manage frame sizes and configured prices'] };
+  const pageTitles = { '/dashboard': ['Dashboard', 'Your studio’s payment overview'], '/payments': ['Payments', 'Review and manage payment history'], '/analytics': ['Analytics', 'Understand your collections over time'], '/customers': ['Customers', 'A summary of customer payments'], '/frames': ['Frame Details', 'Manage frame sizes and configured prices'], '/reports': ['Payment Reports', 'Generate filtered reports and download PDFs'] };
   const [title, subtitle] = pageTitles[location.pathname] || pageTitles['/dashboard'];
   async function logout() {
     try {
@@ -143,6 +145,7 @@ function DashboardLayout({ admin, onLogout }) {
           <NavLink to="/analytics" onClick={() => setMobileMenu(false)}><TrendingUp size={18} /><span>Analytics</span></NavLink>
           <NavLink to="/customers" onClick={() => setMobileMenu(false)}><Users size={18} /><span>Customers</span></NavLink>
           <NavLink to="/frames" onClick={() => setMobileMenu(false)}><Image size={18} /><span>Frame Details</span></NavLink>
+          <NavLink to="/reports" onClick={() => setMobileMenu(false)}><FileText size={18} /><span>Payment Reports</span></NavLink>
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-help"><ShieldCheck size={17} /><span><b>Private workspace</b><small>Your payment records are secure</small></span></div>
