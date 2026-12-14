@@ -271,7 +271,7 @@ function SummaryCards({ summary, loading }) {
     { title: 'Transactions', amount: summary?.transactionCount, caption: 'Matching your filters', icon: WalletCards, tone: 'violet', number: true },
     { title: 'Customers', amount: summary?.customerCount, caption: 'Unique in filtered records', icon: Users, tone: 'rose', number: true },
   ];
-  return <section className="summary-grid">{cards.map(({ title, amount, caption, icon: Icon, tone, number }) => <article className="summary-card card" key={title}><div className={`summary-icon ${tone}`}><Icon size={19} /></div><div className="summary-card-top"><span>{title}</span><span className="summary-arrow"><ArrowDown size={14} /></span></div><strong className={number ? 'summary-value-count' : 'summary-value-amount'}>{loading ? <span className="value-skeleton" /> : number ? Number(amount || 0).toLocaleString('en-IN') : formatCurrency(amount)}</strong><small>{caption}</small></article>)}</section>;
+  return <section className="summary-grid">{cards.map(({ title, amount, caption, icon: Icon, tone, number }) => <article className={`summary-card card summary-${tone}`} key={title}><div className={`summary-icon ${tone}`}><Icon size={19} /></div><div className="summary-card-top"><span>{title}</span><span className="summary-arrow"><ArrowDown size={14} /></span></div><strong className={number ? 'summary-value-count' : 'summary-value-amount'}>{loading ? <span className="value-skeleton" /> : number ? Number(amount || 0).toLocaleString('en-IN') : formatCurrency(amount)}</strong><small>{caption}</small></article>)}</section>;
 }
 
 function AnalyticsGrid({ modes, monthly, year, onYearChange, loading }) {
