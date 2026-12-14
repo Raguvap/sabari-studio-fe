@@ -1,0 +1,387 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Activity, ArrowDown, ArrowDownUp, ArrowRight, Banknote, CalendarDays, Check,
+  ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, CreditCard,
+  LayoutDashboard, LogOut, Menu, Pencil, Plus, Search, ShieldCheck, Trash2, TrendingUp,
+  Users, WalletCards, X,
+} from 'lucide-react';
+import api, { getError } from './api.js';
+
+const PAYMENT_MODES = ['Cash', 'GPay', 'PhonePe', 'Paytm', 'Bank Transfer', 'Card', 'Other'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+const displayDate = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+const todayParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-').map(Number);
+const TODAY = `${todayParts[0]}-${String(todayParts[1]).padStart(2, '0')}-${String(todayParts[2]).padStart(2, '0')}`;
+const currentMonth = todayParts[1];
+const currentYear = todayParts[0];
+const emptyFilters = { month: String(currentMonth), year: String(currentYear), customerName: '', paymentMode: '', from: '', to: '', search: '', sort: 'date_desc' };
+
+function formatCurrency(value) {
+  return currency.format(Number(value) || 0);
+}
+
+function formatDate(value) {
+  return value ? displayDate.format(new Date(value)) : '—';
+}
+
+function queryString(params) {
+  return new URLSearchParams(Object.entries(params).filter(([, value]) => value !== '' && value !== null && value !== undefined)).toString();
+}
+
+function App() {
+  const [admin, setAdmin] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const location = useLocation();
+
+  useEffect(() => {
+    let active = true;
+    api.get('/auth/me').then(({ data }) => { if (active) setAdmin(data.admin); })
+      .catch(() => { if (active) setAdmin(null); })
+      .finally(() => { if (active) setAuthLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  if (authLoading) return <div className="loading-screen"><span className="spinner" /> Loading Sabari Studio…</div>;
+  if (!admin) return location.pathname === '/login' ? <LoginPage onLogin={setAdmin} /> : <Navigate to="/login" replace />;
+  return (
+    <Routes>
+      <Route element={<DashboardLayout admin={admin} onLogout={() => setAdmin(null)} />}>
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<PaymentsWorkspace defaultTab="overview" />} />
+        <Route path="/payments" element={<PaymentsWorkspace defaultTab="payments" />} />
+        <Route path="/analytics" element={<PaymentsWorkspace defaultTab="analytics" />} />
+        <Route path="/customers" element={<CustomersPage />} />
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      </Route>
+    </Routes>
+  );
+}
+
+function LoginPage({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  async function submit(event) {
+    event.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      const { data } = await api.post('/auth/login', { email, password });
+      onLogin(data.admin);
+      navigate('/dashboard', { replace: true });
+    } catch (requestError) {
+      setError(getError(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="login-page">
+      <div className="login-decoration decoration-one" /><div className="login-decoration decoration-two" />
+      <Link to="/login" className="login-brand"><span className="brand-icon"><Activity size={21} /></span><span><b>SABARI STUDIO</b><small>PAYMENT MANAGEMENT</small></span></Link>
+      <section className="login-card">
+        <span className="eyebrow">WELCOME BACK</span>
+        <h1>Your finances, <em>in focus.</em></h1>
+        <p>Sign in to securely manage your studio payment records.</p>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <form onSubmit={submit}>
+          <label>Email address<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@studio.com" /></label>
+          <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" /></label>
+          <button className="button button-primary button-wide" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={17} /></button>
+        </form>
+        <div className="login-secure"><ShieldCheck size={15} /> Protected administrator access</div>
+      </section>
+      <p className="login-footnote">Sabari Studio · Private payment records</p>
+    </main>
+  );
+}
+
+function DashboardLayout({ admin, onLogout }) {
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const pageTitles = { '/dashboard': ['Dashboard', 'Your studio’s payment overview'], '/payments': ['Payments', 'Review and manage payment history'], '/analytics': ['Analytics', 'Understand your collections over time'], '/customers': ['Customers', 'A summary of customer payments'] };
+  const [title, subtitle] = pageTitles[location.pathname] || pageTitles['/dashboard'];
+  async function logout() {
+    try {
+      await api.post('/auth/logout');
+      onLogout();
+      navigate('/login', { replace: true });
+    } catch (error) {
+      window.alert(getError(error));
+    }
+  }
+  return (
+    <div className="app-shell">
+      {mobileMenu && <button className="mobile-backdrop" aria-label="Close navigation" onClick={() => setMobileMenu(false)} />}
+      <aside className={`sidebar ${mobileMenu ? 'sidebar-open' : ''}`}>
+        <Link className="brand" to="/dashboard"><span className="brand-icon"><Activity size={21} /></span><span><b>SABARI STUDIO</b><small>PAYMENT MANAGEMENT</small></span></Link>
+        <div className="nav-caption">WORKSPACE</div>
+        <nav className="side-nav">
+          <NavLink to="/dashboard" onClick={() => setMobileMenu(false)}><LayoutDashboard size={18} /><span>Dashboard</span></NavLink>
+          <NavLink to="/payments" onClick={() => setMobileMenu(false)}><WalletCards size={18} /><span>Payments</span></NavLink>
+          <NavLink to="/analytics" onClick={() => setMobileMenu(false)}><TrendingUp size={18} /><span>Analytics</span></NavLink>
+          <NavLink to="/customers" onClick={() => setMobileMenu(false)}><Users size={18} /><span>Customers</span></NavLink>
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="sidebar-help"><ShieldCheck size={17} /><span><b>Private workspace</b><small>Your payment records are secure</small></span></div>
+          <button className="logout-button" onClick={logout}><LogOut size={17} /> Sign out</button>
+        </div>
+      </aside>
+      <main className="main-area">
+        <header className="topbar">
+          <button className="mobile-menu-button" onClick={() => setMobileMenu(true)} aria-label="Open navigation"><Menu size={21} /></button>
+          <div className="topbar-title"><h1>{title}</h1><p>{subtitle}</p></div>
+          <div className="topbar-right"><div className="today-chip"><CalendarDays size={15} /><span>{displayDate.format(new Date())}</span></div><div className="profile-chip"><span className="avatar">{(admin.name || 'A').slice(0, 1).toUpperCase()}</span><span><b>{admin.name}</b><small>Administrator</small></span><ChevronDown size={15} /></div></div>
+        </header>
+        <div className="page-content"><Outlet /></div>
+      </main>
+    </div>
+  );
+}
+
+function useNotice() {
+  const [notice, setNotice] = useState(null);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 3600);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  return [notice, setNotice];
+}
+
+function Notice({ notice, onClose }) {
+  if (!notice) return null;
+  return <div className={`toast ${notice.type === 'error' ? 'toast-error' : ''}`} role="status">{notice.type === 'error' ? <X size={17} /> : <Check size={17} />}<span>{notice.message}</span><button aria-label="Dismiss notification" onClick={onClose}><X size={15} /></button></div>;
+}
+
+function PaymentsWorkspace({ defaultTab }) {
+  const [filters, setFilters] = useState(emptyFilters);
+  const [paymentRows, setPaymentRows] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [modes, setModes] = useState([]);
+  const [monthly, setMonthly] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0, limit: 10 });
+  const [page, setPage] = useState(1);
+  const [sort, setSort] = useState('date_desc');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [modalPayment, setModalPayment] = useState(undefined);
+  const [notice, setNotice] = useNotice();
+  const [searchText, setSearchText] = useState('');
+  const [analyticsYear, setAnalyticsYear] = useState(String(currentYear));
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const isAnalytics = defaultTab === 'analytics';
+  const showSummary = defaultTab === 'overview';
+  const effectiveFilters = useMemo(() => ({ ...filters, month: filters.month === 'all' ? '' : filters.month }), [filters]);
+  const queryFilters = useMemo(() => ({ ...effectiveFilters, search: searchText, sort, page, limit: 10 }), [effectiveFilters, searchText, sort, page]);
+  const filtersKey = useMemo(() => queryString(queryFilters), [queryFilters]);
+
+  useEffect(() => {
+    let active = true;
+    api.get('/customers').then(({ data }) => { if (active) setCustomers(data.customers || []); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    const filtersParams = { ...effectiveFilters, search: searchText };
+    const params = queryString(filtersParams);
+    const paymentsParams = queryString({ ...queryFilters });
+    const tasks = [
+      api.get(`/payments?${paymentsParams}`).then(({ data }) => { if (active) { setPaymentRows(data.payments); setPagination(data.pagination); } }),
+      api.get(`/dashboard/summary?${params}`).then(({ data }) => { if (active) setSummary(data.summary); }),
+      api.get(`/dashboard/payment-modes?${params}`).then(({ data }) => { if (active) setModes(data.modes); }),
+    ];
+    if (showSummary || isAnalytics) {
+      tasks.push(api.get(`/dashboard/monthly-revenue?year=${analyticsYear}`).then(({ data }) => { if (active) setMonthly(data.months); }));
+    }
+    Promise.all(tasks).catch((requestError) => { if (active) setError(getError(requestError)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [filtersKey, analyticsYear, showSummary, isAnalytics, refreshVersion]);
+
+  useEffect(() => { setPage(1); }, [filters, searchText, sort]);
+  function updateFilter(key, value) { setFilters((current) => ({ ...current, [key]: value })); }
+  function resetFilters() {
+    setFilters({ ...emptyFilters });
+    setSearchText('');
+    setSort('date_desc');
+  }
+  function refreshWorkspace() {
+    setRefreshVersion((value) => value + 1);
+  }
+
+  const initialLoading = loading && !summary;
+  return (
+    <>
+      <Notice notice={notice} onClose={() => setNotice(null)} />
+      {(showSummary || isAnalytics) && <FilterBar filters={filters} customers={customers} onChange={updateFilter} onReset={resetFilters} />}
+      {showSummary && <SummaryCards summary={summary} loading={initialLoading} />}
+      {(showSummary || isAnalytics) && <AnalyticsGrid modes={modes} monthly={monthly} year={analyticsYear} onYearChange={setAnalyticsYear} loading={initialLoading} />}
+      {isAnalytics && <section className="card analytics-note"><Activity size={17} /><span>Charts are built from real payment records. Monthly totals use the payment received date in India Standard Time.</span></section>}
+      {defaultTab === 'payments' && <div className="payments-page-heading"><div><span className="eyebrow">RECORDS</span><h2>Payment history</h2><p>Search, filter, edit, or add a received payment.</p></div><button className="button button-primary" onClick={() => setModalPayment(null)}><Plus size={17} /> Add payment</button></div>}
+      {showSummary && <div className="section-title-row"><div><span className="eyebrow">RECENT ACTIVITY</span><h2>Payment history</h2></div><Link to="/payments" className="text-link">View all <ArrowRight size={15} /></Link></div>}
+      {error && <div className="alert alert-error"><span>{error}</span><button onClick={refreshWorkspace}>Retry</button></div>}
+      <PaymentTable
+        payments={paymentRows} pagination={pagination} loading={loading} search={searchText} onSearch={setSearchText}
+        sort={sort} onSort={setSort} page={page} onPage={setPage} showFilters={defaultTab !== 'overview'}
+        onEdit={(payment) => setModalPayment(payment)} onDelete={async (payment) => {
+          if (!window.confirm(`Delete the payment of ${formatCurrency(payment.amount)} from ${payment.customerName}? This cannot be undone.`)) return;
+          try { await api.delete(`/payments/${payment._id}`); setNotice({ message: 'Payment deleted.' }); refreshWorkspace(); }
+          catch (requestError) { setNotice({ type: 'error', message: getError(requestError) }); }
+        }}
+        filters={filters} customers={customers} onFilterChange={updateFilter} onResetFilters={resetFilters}
+        addPayment={() => setModalPayment(null)}
+      />
+      {modalPayment !== undefined && <PaymentModal payment={modalPayment} onClose={() => setModalPayment(undefined)} onSaved={(message) => { setModalPayment(undefined); setNotice({ message }); refreshWorkspace(); }} onError={(message) => setNotice({ type: 'error', message })} />}
+    </>
+  );
+}
+
+function FilterBar({ filters, customers, onChange, onReset }) {
+  return (
+    <section className="filter-bar card">
+      <div className="filter-title"><div><span className="eyebrow">FILTER COLLECTIONS</span><h2>Payment filters</h2></div><button className="reset-button" onClick={onReset}>Reset filters</button></div>
+      <div className="filter-grid">
+        <label>Month<select value={filters.month} onChange={(event) => onChange('month', event.target.value)}><option value="all">All months</option>{MONTHS.map((month, index) => <option value={index + 1} key={month}>{month}</option>)}</select></label>
+        <label>Year<select value={filters.year} onChange={(event) => onChange('year', event.target.value)}>{Array.from({ length: 10 }, (_, index) => currentYear - index).map((year) => <option key={year} value={year}>{year}</option>)}</select></label>
+        <label>Customer<select value={filters.customerName} onChange={(event) => onChange('customerName', event.target.value)}><option value="">All customers</option>{customers.map((customer) => <option key={customer._id} value={customer.name}>{customer.name}</option>)}</select></label>
+        <label>Payment mode<select value={filters.paymentMode} onChange={(event) => onChange('paymentMode', event.target.value)}><option value="">All modes</option>{PAYMENT_MODES.map((mode) => <option key={mode}>{mode}</option>)}</select></label>
+        <label>From date<input type="date" value={filters.from} max={filters.to || undefined} onChange={(event) => onChange('from', event.target.value)} /></label>
+        <label>To date<input type="date" value={filters.to} min={filters.from || undefined} onChange={(event) => onChange('to', event.target.value)} /></label>
+      </div>
+      <p className="filter-hint"><CalendarDays size={14} /> Month and date filters use the date the payment was received (IST).</p>
+    </section>
+  );
+}
+
+function SummaryCards({ summary, loading }) {
+  const cards = [
+    { title: 'Total revenue', amount: summary?.totalRevenue, caption: 'All recorded payments', icon: CircleDollarSign, tone: 'blue' },
+    { title: 'Selected period', amount: summary?.monthRevenue, caption: 'Based on active filters', icon: TrendingUp, tone: 'green' },
+    { title: "Today's collection", amount: summary?.todayRevenue, caption: 'Received today · IST', icon: Banknote, tone: 'amber' },
+    { title: 'Transactions', amount: summary?.transactionCount, caption: 'Matching your filters', icon: WalletCards, tone: 'violet', number: true },
+    { title: 'Customers', amount: summary?.customerCount, caption: 'Unique in filtered records', icon: Users, tone: 'rose', number: true },
+  ];
+  return <section className="summary-grid">{cards.map(({ title, amount, caption, icon: Icon, tone, number }) => <article className="summary-card card" key={title}><div className={`summary-icon ${tone}`}><Icon size={19} /></div><div className="summary-card-top"><span>{title}</span><span className="summary-arrow"><ArrowDown size={14} /></span></div><strong>{loading ? <span className="value-skeleton" /> : number ? Number(amount || 0).toLocaleString('en-IN') : formatCurrency(amount)}</strong><small>{caption}</small></article>)}</section>;
+}
+
+function AnalyticsGrid({ modes, monthly, year, onYearChange, loading }) {
+  const modeMap = new Map((modes || []).map((mode) => [mode._id, mode]));
+  const modeColors = ['#d0103a', '#13a981', '#f59e0b', '#8b5cf6', '#e65371', '#06a6c8', '#94a3b8'];
+  const modeValues = PAYMENT_MODES.map((name, index) => ({ name, amount: modeMap.get(name)?.total || 0, count: modeMap.get(name)?.count || 0, color: modeColors[index] }));
+  const total = modeValues.reduce((sum, mode) => sum + mode.amount, 0);
+  let cumulative = 0;
+  const gradient = modeValues.map((mode) => {
+    const start = total ? (cumulative / total) * 100 : 0;
+    cumulative += mode.amount;
+    const end = total ? (cumulative / total) * 100 : 0;
+    return `${mode.color} ${start}% ${end}%`;
+  }).join(', ');
+  const chartData = monthly || Array(12).fill(0).map((_, index) => ({ month: index + 1, revenue: 0, transactions: 0 }));
+  return (
+    <section className="analytics-grid">
+      <article className="card analytics-card">
+        <div className="card-heading"><div><span className="eyebrow">COLLECTION MIX</span><h2>Payment modes</h2><p>Collection total {formatCurrency(total)}</p></div><CreditCard size={19} /></div>
+        {loading ? <div className="chart-loading"><span className="spinner" /></div> : <div className="donut-layout"><div className="donut-chart" style={{ background: total ? `conic-gradient(${gradient})` : '#e8eef6' }}><div><strong>{formatCurrency(total)}</strong><small>Total received</small></div></div><div className="legend-list">{modeValues.map((mode) => <div className="legend-item" key={mode.name}><span style={{ background: mode.color }} /><span>{mode.name}</span><b>{formatCurrency(mode.amount)}</b></div>)}</div></div>}
+      </article>
+      <article className="card analytics-card monthly-card">
+        <div className="card-heading"><div><span className="eyebrow">MONTHLY TREND</span><h2>Revenue by month</h2><p>Payments received during {year}</p></div><select aria-label="Chart year" value={year} onChange={(event) => onYearChange(event.target.value)}>{Array.from({ length: 8 }, (_, index) => currentYear - index).map((value) => <option key={value}>{value}</option>)}</select></div>
+        {loading || chartData.length !== 12 ? <div className="chart-loading"><span className="spinner" /></div> : <MonthlyChart data={chartData} />}
+      </article>
+    </section>
+  );
+}
+
+function MonthlyChart({ data }) {
+  const values = data.map((item) => item.revenue);
+  const max = Math.max(...values, 1);
+  const points = values.map((value, index) => ({ x: 28 + index * 45, y: 174 - (value / max) * 132 }));
+  const line = points.map((point) => `${point.x},${point.y}`).join(' ');
+  return <div className="monthly-chart"><div className="chart-y-labels"><span>{formatCurrency(max)}</span><span>{formatCurrency(max / 2)}</span><span>₹0</span></div><svg viewBox="0 0 550 205" role="img" aria-label="Monthly revenue chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#d0103a" stopOpacity=".22" /><stop offset="100%" stopColor="#d0103a" stopOpacity="0" /></linearGradient></defs><path d={`M ${points[0].x} 180 L ${line.replaceAll(' ', ' L ')} L ${points.at(-1).x} 180 Z`} fill="url(#chartFill)" /><path d={`M ${line.replaceAll(' ', ' L ')}`} fill="none" stroke="#d0103a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />{points.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r="3.5" fill="#ffffff" stroke="#d0103a" strokeWidth="2" />)}</svg><div className="chart-month-labels">{MONTHS.map((month) => <span key={month}>{month.slice(0, 1)}</span>)}</div></div>;
+}
+
+function PaymentTable({ payments, pagination, loading, search, onSearch, sort, onSort, page, onPage, showFilters, onEdit, onDelete, filters, customers, onFilterChange, onResetFilters, addPayment }) {
+  const start = pagination.total ? (page - 1) * pagination.limit + 1 : 0;
+  const end = Math.min(page * pagination.limit, pagination.total);
+  return (
+    <section className="card payment-table-card">
+      {showFilters && <div className="table-filters"><FilterBar filters={filters} customers={customers} onChange={onFilterChange} onReset={onResetFilters} /></div>}
+      <div className="table-toolbar">
+        <div><h2>{showFilters ? 'Matching payments' : 'Recent payments'}</h2><p>{pagination.total} {pagination.total === 1 ? 'transaction' : 'transactions'} found</p></div>
+        <div className="table-actions"><label className="search-box"><Search size={16} /><input value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Search customer…" aria-label="Search customer" /></label><label className="sort-box"><ArrowDownUp size={15} /><select value={sort} onChange={(event) => onSort(event.target.value)} aria-label="Sort payments"><option value="date_desc">Newest first</option><option value="date_asc">Oldest first</option><option value="amount_desc">Amount: high to low</option><option value="amount_asc">Amount: low to high</option></select></label>{!showFilters && <button className="button button-primary add-small" onClick={addPayment}><Plus size={16} /> Add payment</button>}</div>
+      </div>
+      <div className="table-scroll">
+        <table className="payments-table payments-table-records">
+          <thead><tr><th>S.No</th><th>Payment date</th><th>Customer</th><th>Amount</th><th>Payment mode</th><th>Notes</th><th>Actions</th></tr></thead>
+          <tbody>
+            {loading ? <tr className="table-state-row"><td className="table-state-cell" colSpan="7"><div className="table-loading"><span className="spinner" /> Loading payment records…</div></td></tr>
+              : payments.length === 0 ? <tr className="table-state-row"><td className="table-state-cell" colSpan="7"><div className="empty-table"><span className="empty-icon"><WalletCards size={22} /></span><b>No payment records found</b><span>Try adjusting your filters or add a payment to get started.</span><button className="button button-primary" onClick={addPayment}><Plus size={16} /> Add payment</button></div></td></tr>
+                : payments.map((payment, index) => <tr key={payment._id}><td className="serial-cell" data-label="S.No">{start + index}</td><td data-label="Payment date"><span className="date-cell"><CalendarDays size={14} />{formatDate(payment.paymentDate)}</span></td><td data-label="Customer"><span className="customer-cell"><span className="customer-avatar">{payment.customerName.slice(0, 1).toUpperCase()}</span><b>{payment.customerName}</b></span></td><td className="amount-cell" data-label="Amount">{formatCurrency(payment.amount)}</td><td data-label="Payment mode"><span className={`mode-badge mode-${payment.paymentMode.toLowerCase().replace(/[^a-z]/g, '')}`}>{payment.paymentMode}</span></td><td className="notes-cell" data-label="Notes" title={payment.notes}>{payment.notes || '—'}</td><td data-label="Actions"><div className="row-actions"><button title="Edit payment" aria-label={`Edit payment by ${payment.customerName}`} onClick={() => onEdit(payment)}><Pencil size={15} /></button><button className="delete-action" title="Delete payment" aria-label={`Delete payment by ${payment.customerName}`} onClick={() => onDelete(payment)}><Trash2 size={15} /></button></div></td></tr>)}
+          </tbody>
+        </table>
+      </div>
+      <div className="table-footer"><span>Showing <b>{start}–{end}</b> of <b>{pagination.total}</b></span><div className="pagination"><button aria-label="Previous page" disabled={page <= 1 || loading} onClick={() => onPage(page - 1)}><ChevronLeft size={17} /></button><span>Page <b>{page}</b> of <b>{Math.max(1, pagination.pages)}</b></span><button aria-label="Next page" disabled={page >= pagination.pages || loading} onClick={() => onPage(page + 1)}><ChevronRight size={17} /></button></div></div>
+    </section>
+  );
+}
+
+function PaymentModal({ payment, onClose, onSaved, onError }) {
+  const isEdit = Boolean(payment);
+  const [idempotencyKey] = useState(() => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const [form, setForm] = useState({
+    paymentDate: payment ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(payment.paymentDate)) : TODAY,
+    customerName: payment?.customerName || '',
+    amount: payment?.amount ?? '',
+    paymentMode: payment?.paymentMode || 'Cash',
+    notes: payment?.notes || '',
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  function update(key, value) { setForm((current) => ({ ...current, [key]: value })); }
+  async function submit(event) {
+    event.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      const payload = { ...form, customerName: form.customerName.trim(), amount: Number(form.amount), notes: form.notes.trim() };
+      if (isEdit) await api.put(`/payments/${payment._id}`, payload);
+      else await api.post('/payments', payload, { headers: { 'Idempotency-Key': idempotencyKey } });
+      onSaved(isEdit ? 'Payment updated successfully.' : 'Payment added successfully.');
+    } catch (requestError) {
+      const message = getError(requestError);
+      setError(message);
+      onError(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}><section className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-modal-title"><div className="modal-heading"><div><span className="eyebrow">{isEdit ? 'UPDATE RECORD' : 'NEW RECORD'}</span><h2 id="payment-modal-title">{isEdit ? 'Edit payment' : 'Add payment'}</h2><p>Enter the details for a payment received by your studio.</p></div><button className="modal-close" onClick={onClose} disabled={busy} aria-label="Close"><X size={20} /></button></div>{error && <div className="alert alert-error">{error}</div>}<form className="payment-form" onSubmit={submit}><label>Payment received date<span className="required-mark">*</span><input type="date" required max={TODAY} value={form.paymentDate} onChange={(event) => update('paymentDate', event.target.value)} /></label><label>Customer name<span className="required-mark">*</span><input type="text" required minLength="2" maxLength="120" value={form.customerName} onChange={(event) => update('customerName', event.target.value)} placeholder="Enter customer name" /></label><div className="form-row"><label>Payment amount<span className="required-mark">*</span><div className="amount-input"><span>₹</span><input type="number" required min="0.01" max="999999999" step="0.01" value={form.amount} onChange={(event) => update('amount', event.target.value)} placeholder="0.00" /></div></label><label>Payment mode<span className="required-mark">*</span><select value={form.paymentMode} onChange={(event) => update('paymentMode', event.target.value)}>{PAYMENT_MODES.map((mode) => <option key={mode}>{mode}</option>)}</select></label></div><label>Notes <span className="optional-label">Optional</span><textarea rows="3" maxLength="1000" value={form.notes} onChange={(event) => update('notes', event.target.value)} placeholder="Add a note about this payment" /></label><div className="modal-footer"><button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Saving…' : isEdit ? 'Save changes' : 'Save payment'} {!busy && <ArrowRight size={16} />}</button></div></form></section></div>;
+}
+
+function CustomersPage() {
+  const [customers, setCustomers] = useState([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    api.get(`/customers?${queryString({ search })}`).then(({ data }) => { if (active) setCustomers(data.customers); })
+      .catch((requestError) => { if (active) setError(getError(requestError)); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [search]);
+  const total = customers.reduce((sum, customer) => sum + customer.totalPaid, 0);
+  return <section className="card customers-card"><div className="table-toolbar"><div><span className="eyebrow">CUSTOMER DIRECTORY</span><h2>Customers</h2><p>{customers.length} unique customers · {formatCurrency(total)} total in matching records</p></div><label className="search-box"><Search size={16} /><input placeholder="Search customers…" value={search} onChange={(event) => setSearch(event.target.value)} /></label></div>{error && <div className="alert alert-error">{error}</div>}<div className="table-scroll"><table className="payments-table customer-data-table"><thead><tr><th>Customer</th><th>Transactions</th><th>Total paid</th><th>Last payment</th></tr></thead><tbody>{loading ? <tr className="table-state-row"><td className="table-state-cell" colSpan="4"><div className="table-loading"><span className="spinner" /> Loading customers…</div></td></tr> : customers.length ? customers.map((customer) => <tr key={customer._id}><td data-label="Customer"><span className="customer-cell"><span className="customer-avatar">{customer.name.slice(0, 1).toUpperCase()}</span><b>{customer.name}</b></span></td><td data-label="Transactions">{customer.transactionCount}</td><td data-label="Total paid" className="amount-cell">{formatCurrency(customer.totalPaid)}</td><td data-label="Last payment">{formatDate(customer.lastPaymentDate)}</td></tr>) : <tr className="table-state-row"><td className="table-state-cell" colSpan="4"><div className="empty-table"><Users size={24} /><b>No customers found</b></div></td></tr>}</tbody></table></div></section>;
+}
+
+export default App;
