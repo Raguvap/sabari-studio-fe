@@ -371,7 +371,7 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
       <div className="table-scroll payments-table-scroll">
         <table className="payments-table payments-table-records">
           <colgroup>
-            <col /><col /><col /><col /><col />
+            <col /><col /><col /><col /><col /><col />
             <col /><col /><col /><col /><col /><col />
           </colgroup>
           <thead>
@@ -379,6 +379,7 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
               <th>S.No</th>
               <th>Payment date</th>
               <th>Customer</th>
+              <th>Village name</th>
               <th>Frame details</th>
               <th>Frame amount</th>
               <th>Amount received</th>
@@ -392,13 +393,13 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
           <tbody>
             {loading ? (
               <tr className="table-state-row">
-                <td className="table-state-cell" colSpan="11">
+                <td className="table-state-cell" colSpan="12">
                   <div className="table-loading"><span className="spinner" /> Loading payment records…</div>
                 </td>
               </tr>
             ) : payments.length === 0 ? (
               <tr className="table-state-row">
-                <td className="table-state-cell" colSpan="11">
+                <td className="table-state-cell" colSpan="12">
                   <div className="empty-table">
                     <span className="empty-icon"><WalletCards size={22} /></span>
                     <b>No payment records found</b>
@@ -417,6 +418,7 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
                     <b>{payment.customerName}</b>
                   </span>
                 </td>
+                <td data-label="Village name" title={payment.villageName || ''}>{payment.villageName || '—'}</td>
                 <td data-label="Frame details" title={formatFrameDetails(payment)}>{formatFrameDetails(payment)}</td>
                 <td className="amount-cell" data-label="Frame amount">{payment.frameAmount == null ? '—' : formatCurrency(payment.frameAmount)}</td>
                 <td className="amount-cell" data-label="Amount received">{formatCurrency(payment.amountReceived ?? payment.amount)}</td>
