@@ -502,15 +502,19 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
   const frameRows = selectedFrames.map((frame) => {
     const configuredFrame = frames.find((entry) => entry._id === frame.frameId);
     const frameSize = configuredFrame?.frameSize ?? frame.frameSize;
-    const frameAmount = Number(configuredFrame?.frameAmount ?? frame.frameAmount);
+    const frameAmount = Number(frame.frameAmount);
     const quantity = Number(frame.quantity);
+    const frameAmountValid = Number.isFinite(frameAmount)
+      && frameAmount > 0
+      && frameAmount <= 999999999
+      && Math.abs(frameAmount - Math.round(frameAmount * 100) / 100) <= 0.000001;
     const quantityValid = Number.isSafeInteger(quantity) && quantity > 0;
-    const rawSubtotal = quantityValid ? frameAmount * quantity : Number.NaN;
+    const rawSubtotal = frameAmountValid && quantityValid ? frameAmount * quantity : Number.NaN;
     const subtotalValid = Number.isFinite(rawSubtotal) && Number.isSafeInteger(Math.round(rawSubtotal * 100));
     const subtotal = subtotalValid
       ? Math.round((rawSubtotal + Number.EPSILON) * 100) / 100
       : 0;
-    return { ...frame, frameSize, frameAmount, quantityValid, subtotalValid, subtotal };
+    return { ...frame, frameSize, frameAmount, frameAmountValid, quantityValid, subtotalValid, subtotal };
   });
   const rawTotalFrameAmount = frameRows.reduce((total, frame) => total + frame.subtotal, 0);
   const totalFrameAmount = Number.isFinite(rawTotalFrameAmount)
@@ -519,24 +523,26 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
   const totalFrameAmountValid = Number.isSafeInteger(Math.round(totalFrameAmount * 100))
     && totalFrameAmount > 0 && totalFrameAmount <= 999999999;
   const hasFrameAmount = frameRows.length > 0
-    && frameRows.every((frame) => frame.quantityValid && frame.subtotalValid)
+    && frameRows.every((frame) => frame.frameAmountValid && frame.quantityValid && frame.subtotalValid)
     && totalFrameAmountValid;
   const receivedAmount = form.amountReceived === '' ? 0 : Number(form.amountReceived);
   const balanceAmount = hasFrameAmount && Number.isFinite(receivedAmount)
     ? Math.max(0, Math.round((totalFrameAmount - receivedAmount + Number.EPSILON) * 100) / 100)
     : '';
   const paymentStatus = hasFrameAmount ? (balanceAmount === 0 ? 'Paid' : 'Pending') : '';
-  const calculationError = frameRows.some((frame) => !frame.quantityValid)
-    ? 'Each frame count must be a positive whole number.'
-    : frameRows.some((frame) => !frame.subtotalValid)
-      ? 'A frame subtotal is too large.'
-      : frameRows.length > 0 && totalFrameAmount > 999999999
-        ? 'Total frame amount exceeds the supported maximum.'
-        : form.amountReceived !== '' && (!Number.isFinite(receivedAmount) || receivedAmount < 0)
-          ? 'Amount received must be a valid non-negative amount.'
-          : form.amountReceived !== '' && hasFrameAmount && receivedAmount > totalFrameAmount
-            ? 'Amount received cannot exceed the total frame amount.'
-            : '';
+  const calculationError = frameRows.some((frame) => !frame.frameAmountValid)
+    ? 'Each frame amount must be positive and have at most two decimal places.'
+    : frameRows.some((frame) => !frame.quantityValid)
+      ? 'Each frame count must be a positive whole number.'
+      : frameRows.some((frame) => !frame.subtotalValid)
+        ? 'A frame subtotal is too large.'
+        : frameRows.length > 0 && totalFrameAmount > 999999999
+          ? 'Total frame amount exceeds the supported maximum.'
+          : form.amountReceived !== '' && (!Number.isFinite(receivedAmount) || receivedAmount < 0)
+            ? 'Amount received must be a valid non-negative amount.'
+            : form.amountReceived !== '' && hasFrameAmount && receivedAmount > totalFrameAmount
+              ? 'Amount received cannot exceed the total frame amount.'
+              : '';
 
   function update(key, value) { setForm((current) => ({ ...current, [key]: value })); }
 
@@ -558,6 +564,12 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
   function updateFrameQuantity(frameId, quantity) {
     setSelectedFrames((current) => current.map((frame) => frame.frameId === frameId
       ? { ...frame, quantity }
+      : frame));
+  }
+
+  function updateFrameAmount(frameId, frameAmount) {
+    setSelectedFrames((current) => current.map((frame) => frame.frameId === frameId
+      ? { ...frame, frameAmount }
       : frame));
   }
 
@@ -600,6 +612,7 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
       if (frameFlow) {
         payload.frames = selectedFrames.map((frame) => ({
           frameId: frame.frameId,
+          frameAmount: Number(frame.frameAmount),
           quantity: Number(frame.quantity),
         }));
         payload.amountReceived = Number(form.amountReceived);
@@ -652,7 +665,7 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
                 <tbody>{frameRows.map((frame) => (
                   <tr key={frame.frameId}>
                     <td>{frame.frameSize}</td>
-                    <td>{formatCurrency(frame.frameAmount)}</td>
+                    <td><div className="amount-input selected-frame-amount-input"><span>₹</span><input type="number" min="0.01" max="999999999" step="0.01" required value={frame.frameAmount} onChange={(event) => updateFrameAmount(frame.frameId, event.target.value)} aria-label={`Frame amount for ${frame.frameSize}`} aria-invalid={!frame.frameAmountValid} /></div></td>
                     <td><input type="number" min="1" step="1" required value={frame.quantity} onChange={(event) => updateFrameQuantity(frame.frameId, event.target.value)} aria-label={`Count for ${frame.frameSize}`} aria-invalid={!frame.quantityValid} /></td>
                     <td>{frame.subtotalValid ? formatCurrency(frame.subtotal) : '—'}</td>
                     <td><button type="button" className="remove-frame-button" onClick={() => removeFrame(frame.frameId)}>Remove</button></td>

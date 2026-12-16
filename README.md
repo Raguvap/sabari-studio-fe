@@ -9,7 +9,7 @@ Responsive React + Vite dashboard for recording and reviewing payments received 
 3. Run `npm install` and `npm run dev`.
 4. Start the separate `sabari-studio-api` project, configure its MongoDB and administrator environment, and seed an admin account before signing in.
 
-The app's `/login` page signs in the private administrator account. The dashboard starts with the current month in India Standard Time. Use filters to view other months and years, combine customer/mode/date filters, record or edit payments, and review real-record monthly and payment-mode charts. Dashboard totals show the filtered frame amount, amount received, outstanding balance, and Paid/Pending transaction counts. Manage frame sizes and prices at `/frames`; new frame-based payments load active sizes from the API and show the server-validated amount received, balance, and payment status. Existing payments recorded without a frame remain editable.
+The app's `/login` page signs in the private administrator account. The dashboard starts with the current month in India Standard Time. Use filters to view other months and years, combine customer/mode/date filters, record or edit payments, and review real-record monthly and payment-mode charts. Dashboard totals show the filtered frame amount, amount received, outstanding balance, and Paid/Pending transaction counts. Manage frame sizes and default prices at `/frames`; each frame-based payment loads those defaults but lets you override each item's amount for that order. The API saves each entered price and subtotal with the payment, leaving the master prices unchanged. Existing payments recorded without a frame remain editable.
 
 ## Frontend deployment
 

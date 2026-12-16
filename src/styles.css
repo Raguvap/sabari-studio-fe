@@ -327,6 +327,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .selected-frame-table td:nth-child(2), .selected-frame-table td:nth-child(4) { text-align: right; }
 .selected-frame-table td:nth-child(3), .selected-frame-table td:nth-child(5) { text-align: center; }
 .selected-frame-table td input { min-height: 30px; padding: 0 7px; color: #8f0b29; font-size: 10px; font-weight: 700; text-align: center; }
+.selected-frame-table td .selected-frame-amount-input { min-height: 30px; }
+.selected-frame-table td .selected-frame-amount-input > span { padding-left: 6px; font-size: 9px; }
+.selected-frame-table td .selected-frame-amount-input input { min-height: 28px; padding: 0 4px; text-align: right; }
 .remove-frame-button { padding: 5px 8px; border: 1px solid #f1cbd4; border-radius: 6px; color: #b10d32; background: #fff; font-size: 8px; font-weight: 700; }
 .remove-frame-button:hover { background: #fff0f3; }
 .payment-breakdown { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 12px; padding: 12px; border: 1px solid #f1cbd4; border-radius: 9px; background: linear-gradient(120deg, #fff5f7, #fff); }
