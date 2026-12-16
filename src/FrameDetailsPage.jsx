@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Image, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Image, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import api, { getError } from './api.js';
 
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 const displayDate = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 const frameSizeCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+const PAGE_SIZE = 30;
 
 function formatCurrency(value) {
   return currency.format(Number(value) || 0);
@@ -30,6 +31,7 @@ export default function FrameDetailsPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [page, setPage] = useState(1);
   const [modalFrame, setModalFrame] = useState(undefined);
   const [notice, setNotice] = useState(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -61,6 +63,14 @@ export default function FrameDetailsPage() {
       return matchesSearch && (!statusFilter || frame.status === statusFilter);
     });
   }, [frames, search, statusFilter]);
+  const pageCount = Math.max(1, Math.ceil(visibleFrames.length / PAGE_SIZE));
+  const start = visibleFrames.length ? (page - 1) * PAGE_SIZE + 1 : 0;
+  const end = Math.min(page * PAGE_SIZE, visibleFrames.length);
+  const pageFrames = visibleFrames.slice(start - 1, end);
+
+  useEffect(() => {
+    setPage((current) => Math.min(current, pageCount));
+  }, [pageCount]);
 
   async function deleteFrame(frame) {
     if (!window.confirm(`Delete frame size ${frame.frameSize}? Existing payment records will keep their saved frame details.`)) return;
@@ -91,8 +101,8 @@ export default function FrameDetailsPage() {
         <div className="table-toolbar">
           <div><h2>Frame sizes</h2><p>{visibleFrames.length}{statusFilter || search ? ` matching · ${frames.length} total` : ` configured ${frames.length === 1 ? 'size' : 'sizes'}`}</p></div>
           <div className="table-actions">
-            <label className="sort-box"><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter by frame status"><option value="">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></label>
-            <label className="search-box"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search frame sizes…" aria-label="Search frame sizes" /></label>
+            <label className="sort-box"><select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(1); }} aria-label="Filter by frame status"><option value="">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></label>
+            <label className="search-box"><Search size={16} /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search frame sizes…" aria-label="Search frame sizes" /></label>
           </div>
         </div>
         <div className="table-scroll">
@@ -101,9 +111,17 @@ export default function FrameDetailsPage() {
             <tbody>
               {loading ? <tr className="table-state-row"><td className="table-state-cell" colSpan="5"><div className="table-loading"><span className="spinner" /> Loading frame details…</div></td></tr>
                 : visibleFrames.length === 0 ? <tr className="table-state-row"><td className="table-state-cell" colSpan="5"><div className="empty-table"><span className="empty-icon"><Image size={22} /></span><b>{search ? 'No matching frame sizes' : 'No frame sizes yet'}</b><span>{search ? 'Try another search.' : 'Add frame sizes and their prices to use them on payments.'}</span>{!search && <button className="button button-primary" onClick={() => setModalFrame(null)}><Plus size={16} /> Add frame size</button>}</div></td></tr>
-                  : visibleFrames.map((frame) => <tr key={frame._id}><td data-label="Frame size"><b>{frame.frameSize}</b></td><td className="amount-cell" data-label="Frame amount">{formatCurrency(frame.frameAmount)}</td><td data-label="Status"><span className={`frame-status frame-${frame.status.toLowerCase()}`}>{frame.status}</span></td><td data-label="Last updated">{displayDate.format(new Date(frame.updatedAt))}</td><td data-label="Actions"><div className="row-actions"><button title="Edit frame size" aria-label={`Edit frame size ${frame.frameSize}`} onClick={() => setModalFrame(frame)}><Pencil size={15} /></button><button className="delete-action" title="Delete frame size" aria-label={`Delete frame size ${frame.frameSize}`} onClick={() => deleteFrame(frame)}><Trash2 size={15} /></button></div></td></tr>)}
+                  : pageFrames.map((frame) => <tr key={frame._id}><td data-label="Frame size"><b>{frame.frameSize}</b></td><td className="amount-cell" data-label="Frame amount">{formatCurrency(frame.frameAmount)}</td><td data-label="Status"><span className={`frame-status frame-${frame.status.toLowerCase()}`}>{frame.status}</span></td><td data-label="Last updated">{displayDate.format(new Date(frame.updatedAt))}</td><td data-label="Actions"><div className="row-actions"><button title="Edit frame size" aria-label={`Edit frame size ${frame.frameSize}`} onClick={() => setModalFrame(frame)}><Pencil size={15} /></button><button className="delete-action" title="Delete frame size" aria-label={`Delete frame size ${frame.frameSize}`} onClick={() => deleteFrame(frame)}><Trash2 size={15} /></button></div></td></tr>)}
             </tbody>
           </table>
+        </div>
+        <div className="table-footer">
+          <span>Showing <b>{start}–{end}</b> of <b>{visibleFrames.length}</b> frame sizes</span>
+          <div className="pagination">
+            <button aria-label="Previous frame page" disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}><ChevronLeft size={17} /></button>
+            <span>Page <b>{page}</b> of <b>{pageCount}</b></span>
+            <button aria-label="Next frame page" disabled={page >= pageCount || loading} onClick={() => setPage((current) => current + 1)}><ChevronRight size={17} /></button>
+          </div>
         </div>
       </section>
       {modalFrame !== undefined && <FrameModal frame={modalFrame} onClose={() => setModalFrame(undefined)} onSaved={savedFrame} />}

@@ -11,6 +11,8 @@ import FrameDetailsPage from './FrameDetailsPage.jsx';
 const PaymentReportsPage = lazy(() => import('./PaymentReportsPage.jsx'));
 
 const PAYMENT_MODES = ['Cash', 'GPay', 'PhonePe', 'Paytm', 'Bank Transfer', 'Card', 'Other'];
+const PAYMENT_PAGE_SIZE = 30;
+const CUSTOMER_PAGE_SIZE = 30;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 const displayDate = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
@@ -186,7 +188,7 @@ function PaymentsWorkspace({ defaultTab }) {
   const [modes, setModes] = useState([]);
   const [monthly, setMonthly] = useState([]);
   const [customers, setCustomers] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0, limit: 10 });
+  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0, limit: PAYMENT_PAGE_SIZE });
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState('date_desc');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('');
@@ -208,7 +210,7 @@ function PaymentsWorkspace({ defaultTab }) {
     paymentStatus: paymentStatusFilter,
     sort,
     page,
-    limit: 10,
+    limit: PAYMENT_PAGE_SIZE,
   }), [effectiveFilters, searchText, paymentStatusFilter, sort, page]);
   const filtersKey = useMemo(() => queryString(queryFilters), [queryFilters]);
 
@@ -839,7 +841,7 @@ function CustomersPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const pageSize = 10;
+  const pageSize = CUSTOMER_PAGE_SIZE;
   useEffect(() => {
     let active = true;
     setLoading(true);
