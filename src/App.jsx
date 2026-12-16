@@ -371,15 +371,14 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
       <div className="table-scroll payments-table-scroll">
         <table className="payments-table payments-table-records">
           <colgroup>
-            <col /><col /><col /><col /><col /><col />
+            <col /><col /><col /><col /><col />
             <col /><col /><col /><col /><col /><col />
           </colgroup>
           <thead>
             <tr>
               <th>S.No</th>
               <th>Payment date</th>
-              <th>Customer</th>
-              <th>Village name</th>
+              <th>Customer and Village</th>
               <th>Frame details</th>
               <th>Frame amount</th>
               <th>Amount received</th>
@@ -393,13 +392,13 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
           <tbody>
             {loading ? (
               <tr className="table-state-row">
-                <td className="table-state-cell" colSpan="12">
+                <td className="table-state-cell" colSpan="11">
                   <div className="table-loading"><span className="spinner" /> Loading payment records…</div>
                 </td>
               </tr>
             ) : payments.length === 0 ? (
               <tr className="table-state-row">
-                <td className="table-state-cell" colSpan="12">
+                <td className="table-state-cell" colSpan="11">
                   <div className="empty-table">
                     <span className="empty-icon"><WalletCards size={22} /></span>
                     <b>No payment records found</b>
@@ -418,7 +417,6 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
                     <b>{payment.customerName}</b>
                   </span>
                 </td>
-                <td data-label="Village name" title={payment.villageName || ''}>{payment.villageName || '—'}</td>
                 <td data-label="Frame details" title={formatFrameDetails(payment)}>{formatFrameDetails(payment)}</td>
                 <td className="amount-cell" data-label="Frame amount">{payment.frameAmount == null ? '—' : formatCurrency(payment.frameAmount)}</td>
                 <td className="amount-cell" data-label="Amount received">{formatCurrency(payment.amountReceived ?? payment.amount)}</td>
@@ -653,12 +651,9 @@ function PaymentModal({ payment, onClose, onSaved, onError }) {
         <form className="payment-form" onSubmit={submit}>
           <div className="form-row">
             <label><span className="form-label-title">Payment received date<span className="required-mark">*</span></span><input type="date" required max={TODAY} value={form.paymentDate} onChange={(event) => update('paymentDate', event.target.value)} /></label>
-            <label><span className="form-label-title">Customer name<span className="required-mark">*</span></span><input type="text" required minLength="2" maxLength="120" value={form.customerName} onChange={(event) => update('customerName', event.target.value)} placeholder="Enter customer name" /></label>
+            <label><span className="form-label-title">Customer and Village name<span className="required-mark">*</span></span><input type="text" required minLength="2" maxLength="120" value={form.customerName} onChange={(event) => update('customerName', event.target.value)} placeholder="Enter customer name" /></label>
           </div>
-          <div className="form-row">
-            <label><span className="form-label-title">Village name</span><input type="text" maxLength="120" value={form.villageName} onChange={(event) => update('villageName', event.target.value)} placeholder="Enter village name" /></label>
-            <label><span className="form-label-title">Contact number</span><input type="tel" inputMode="numeric" autoComplete="tel" maxLength="10" pattern="[6-9][0-9]{9}" value={form.contactNumber} onChange={(event) => update('contactNumber', event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="10-digit mobile number" aria-invalid={Boolean(form.contactNumber && !/^[6-9]\d{9}$/.test(form.contactNumber))} /></label>
-          </div>
+          <label><span className="form-label-title">Contact number</span><input type="tel" inputMode="numeric" autoComplete="tel" maxLength="10" pattern="[6-9][0-9]{9}" value={form.contactNumber} onChange={(event) => update('contactNumber', event.target.value.replace(/\D/g, '').slice(0, 10))} placeholder="10-digit mobile number" aria-invalid={Boolean(form.contactNumber && !/^[6-9]\d{9}$/.test(form.contactNumber))} /></label>
           {frameFlow ? <>
             <label><span className="form-label-title">Frame size<span className="required-mark">*</span></span>
               <select disabled={framesLoading || availableFrames.length === 0} value={frameSelection} onChange={(event) => selectFrame(event.target.value)}>
