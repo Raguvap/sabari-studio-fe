@@ -4,7 +4,7 @@ import {
   Activity, ArrowDown, ArrowDownUp, ArrowRight, Banknote, CalendarDays, Check, CircleCheck,
   ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, Clock3, CreditCard,
   FileText, Image, LayoutDashboard, LogOut, Menu, Pencil, Plus, Search, ShieldCheck, Trash2, TrendingUp,
-  Users, WalletCards, X,
+  RotateCcw, Users, WalletCards, X,
 } from 'lucide-react';
 import api, { getError } from './api.js';
 import FrameDetailsPage from './FrameDetailsPage.jsx';
@@ -197,6 +197,7 @@ function PaymentsWorkspace({ defaultTab }) {
   const [modalPayment, setModalPayment] = useState(undefined);
   const [collectionPayment, setCollectionPayment] = useState(null);
   const [deliveryPayment, setDeliveryPayment] = useState(null);
+  const [undoDeliveryPayment, setUndoDeliveryPayment] = useState(null);
   const [notice, setNotice] = useNotice();
   const [searchText, setSearchText] = useState('');
   const [analyticsYear, setAnalyticsYear] = useState(String(currentYear));
@@ -272,13 +273,14 @@ function PaymentsWorkspace({ defaultTab }) {
           if (!window.confirm(`Delete the payment of ${formatCurrency(payment.amount)} from ${payment.customerName}? This cannot be undone.`)) return;
           try { await api.delete(`/payments/${payment._id}`); setNotice({ message: 'Payment deleted.' }); refreshWorkspace(); }
           catch (requestError) { setNotice({ type: 'error', message: getError(requestError) }); }
-        }}         onCollect={setCollectionPayment} onDeliver={setDeliveryPayment}
+        }}         onCollect={setCollectionPayment} onDeliver={setDeliveryPayment} onUndoDelivery={setUndoDeliveryPayment}
         filters={filters} customers={customers} onFilterChange={updateFilter} onResetFilters={resetFilters}
         addPayment={() => setModalPayment(null)}
       />
       {modalPayment !== undefined && <PaymentModal payment={modalPayment} onClose={() => setModalPayment(undefined)} onSaved={(message) => { setModalPayment(undefined); setNotice({ message }); refreshWorkspace(); }} onError={(message) => setNotice({ type: 'error', message })} />}
       {collectionPayment && <BalanceCollectionModal payment={collectionPayment} onClose={() => setCollectionPayment(null)} onSaved={() => { setCollectionPayment(null); setNotice({ message: 'Balance payment collected successfully.' }); refreshWorkspace(); }} onError={(message) => setNotice({ type: 'error', message })} />}
       {deliveryPayment && <DeliveryConfirmationModal payment={deliveryPayment} onClose={() => setDeliveryPayment(null)} onSaved={() => { setDeliveryPayment(null); setNotice({ message: 'Frame delivery confirmed.' }); refreshWorkspace(); }} onError={(message) => setNotice({ type: 'error', message })} />}
+      {undoDeliveryPayment && <UndoDeliveryConfirmationModal payment={undoDeliveryPayment} onClose={() => setUndoDeliveryPayment(null)} onSaved={() => { setUndoDeliveryPayment(null); setNotice({ message: 'Delivery undone. Order status is now In Progress.' }); refreshWorkspace(); }} onError={(message) => setNotice({ type: 'error', message })} />}
     </>
   );
 }
@@ -351,7 +353,7 @@ function MonthlyChart({ data }) {
   return <div className="monthly-chart"><div className="chart-y-labels"><span>{formatCurrency(max)}</span><span>{formatCurrency(max / 2)}</span><span>₹0</span></div><svg viewBox="0 0 550 205" role="img" aria-label="Monthly revenue chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#d0103a" stopOpacity=".22" /><stop offset="100%" stopColor="#d0103a" stopOpacity="0" /></linearGradient></defs><path d={`M ${points[0].x} 180 L ${line.replaceAll(' ', ' L ')} L ${points.at(-1).x} 180 Z`} fill="url(#chartFill)" /><path d={`M ${line.replaceAll(' ', ' L ')}`} fill="none" stroke="#d0103a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />{points.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r="3.5" fill="#ffffff" stroke="#d0103a" strokeWidth="2" />)}</svg><div className="chart-month-labels">{MONTHS.map((month) => <span key={month}>{month.slice(0, 1)}</span>)}</div></div>;
 }
 
-function PaymentTable({ payments, pagination, loading, search, onSearch, sort, onSort, page, onPage, showFilters, showStatusFilter, paymentStatus, onPaymentStatusChange, onEdit, onDelete, onCollect, onDeliver, filters, customers, onFilterChange, onResetFilters, addPayment }) {
+function PaymentTable({ payments, pagination, loading, search, onSearch, sort, onSort, page, onPage, showFilters, showStatusFilter, paymentStatus, onPaymentStatusChange, onEdit, onDelete, onCollect, onDeliver, onUndoDelivery, filters, customers, onFilterChange, onResetFilters, addPayment }) {
   const start = pagination.total ? (page - 1) * pagination.limit + 1 : 0;
   const end = Math.min(page * pagination.limit, pagination.total);
   return (
@@ -428,7 +430,9 @@ function PaymentTable({ payments, pagination, loading, search, onSearch, sort, o
                 <td data-label="Actions">
                   <div className="row-actions">
                     {payment.paymentStatus === 'Pending' && Number(payment.frameAmount) > 0 && Number(payment.balanceAmount) > 0 && <button type="button" className="collect-payment-button" title="Collect balance payment" aria-label={`Collect balance payment for ${payment.customerName}`} onClick={() => onCollect(payment)}>Paid</button>}
-                    {(payment.deliveryStatus || 'On Progress') === 'On Progress' && <button type="button" className="delivery-confirm-button" title="Confirm frame delivery" aria-label={`Confirm frame delivery for ${payment.customerName}`} onClick={() => onDeliver(payment)}>Delivered</button>}
+                    {(payment.deliveryStatus || 'On Progress') === 'On Progress'
+                      ? <button type="button" className="delivery-confirm-button" title="Mark as Delivered" aria-label={`Mark order as delivered for ${payment.customerName}`} onClick={() => onDeliver(payment)}><Check size={13} /> Mark as Delivered</button>
+                      : <button type="button" className="undo-delivery-button" title="Undo Delivery" aria-label={`Undo delivery for ${payment.customerName}`} onClick={() => onUndoDelivery(payment)}><RotateCcw size={13} /> Undo Delivery</button>}
                     <button type="button" title="Edit payment" aria-label={`Edit payment by ${payment.customerName}`} onClick={() => onEdit(payment)}><Pencil size={15} /></button>
                     <button type="button" className="delete-action" title="Delete payment" aria-label={`Delete payment by ${payment.customerName}`} onClick={() => onDelete(payment)}><Trash2 size={15} /></button>
                   </div>
@@ -900,6 +904,43 @@ function CustomersPage() {
         </div>
       </div>
     </section>
+  );
+}
+
+function UndoDeliveryConfirmationModal({ payment, onClose, onSaved, onError }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function confirmUndo() {
+    setError('');
+    setBusy(true);
+    try {
+      await api.patch(`/payments/${payment._id}/undo-delivery`);
+      onSaved();
+    } catch (requestError) {
+      const message = getError(requestError);
+      setError(message);
+      onError(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+      <section className="payment-modal delivery-modal" role="alertdialog" aria-modal="true" aria-labelledby="undo-delivery-title" aria-describedby="undo-delivery-description">
+        <div className="modal-heading">
+          <div><span className="eyebrow">UNDO DELIVERY</span><h2 id="undo-delivery-title">Undo Delivery?</h2></div>
+          <button className="modal-close" onClick={onClose} disabled={busy} aria-label="Close"><X size={20} /></button>
+        </div>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <p id="undo-delivery-description">Are you sure you want to undo the delivery? This order status will change back to In Progress.</p>
+        <div className="modal-footer">
+          <button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>Cancel</button>
+          <button type="button" className="button button-primary" disabled={busy} onClick={confirmUndo}>{busy ? 'Undoing…' : 'Confirm'} {!busy && <RotateCcw size={15} />}</button>
+        </div>
+      </section>
+    </div>
   );
 }
 

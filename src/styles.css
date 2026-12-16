@@ -224,8 +224,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .row-actions button:hover { color: #b10d32; border-color: #f1cbd4; background: #fff0f3; }
 .row-actions .collect-payment-button { width: auto; min-width: 36px; height: 27px; padding: 0 7px; border-color: #bbf7d0; border-radius: 6px; color: #166534; background: #dcfce7; font-size: 9px; font-weight: 800; }
 .row-actions .collect-payment-button:hover { border-color: #166534; color: #fff; background: #166534; }
-.row-actions .delivery-confirm-button { width: auto; min-width: 58px; height: 27px; padding: 0 7px; border-color: #bfdbfe; border-radius: 6px; color: #1d4ed8; background: #dbeafe; font-size: 9px; font-weight: 800; }
+.row-actions .delivery-confirm-button, .row-actions .undo-delivery-button { width: auto; min-width: 58px; height: 27px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 7px; border-radius: 6px; font-size: 9px; font-weight: 800; white-space: nowrap; }
+.row-actions .delivery-confirm-button { border-color: #bfdbfe; color: #1d4ed8; background: #dbeafe; }
 .row-actions .delivery-confirm-button:hover { border-color: #1d4ed8; color: #fff; background: #1d4ed8; }
+.row-actions .undo-delivery-button { border-color: #fed7aa; color: #c2410c; background: #fff7ed; }
+.row-actions .undo-delivery-button:hover { border-color: #c2410c; color: #fff; background: #c2410c; }
 .row-actions .delete-action:hover { color: #dc2626; border-color: #fee2e2; background: #fff1f2; }
 .table-footer { min-height: 51px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 16px; border-top: 1px solid #eef1f6; color: #6b778b; font-size: 9px; }
 .table-footer b { color: #34445c; }
